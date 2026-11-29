@@ -2,10 +2,10 @@ const builtin = @import("builtin");
 const process = @import("std").process;
 const Allocator = @import("std").mem.Allocator;
 const ArenaAllocator = @import("std").heap.ArenaAllocator;
-const CLibraryAllocator = @import("CLibraryAllocator.zig");
 const Io = @import("std").Io;
 const platform = @import("platform.zig");
 const build_options = @import("build_options.zig");
+const AppMemory = @import("AppMemory.zig");
 const dumpErrorReturnTrace = @import("std").debug.dumpErrorReturnTrace;
 const bufPrint = @import("std").fmt.bufPrint;
 
@@ -50,9 +50,9 @@ fn unused_main() callconv(.c) void {
 
 /// Provide logFn for use `std_options: std.Options = .{ .logFn =  }`
 pub const logFn: fn (comptime message_level: LogLevel, comptime scope: @EnumLiteral(), comptime format: []const u8, args: anytype) void =
-    if (builtin.abi.isAndroid())
+    if (builtin.target.abi.isAndroid())
         SDL_logFn
-    else switch (builtin.os.tag) {
+    else switch (builtin.target.os.tag) {
         .emscripten, .psp, .freestanding => SDL_logFn,
         else => @import("std").log.defaultLog,
     };
@@ -60,19 +60,7 @@ pub const logFn: fn (comptime message_level: LogLevel, comptime scope: @EnumLite
 /// Initial main() startup information
 var default_init: Startup = undefined;
 
-/// Setup initial application memory
-var default_app_memory: AppMemory = undefined;
-
 var has_triggered_app_quit = false;
-
-const AppMemory = struct {
-    /// The user-code application struct, can be anything
-    app: App,
-    /// Change the default C allocator for C-libraries
-    global_c_allocator: CLibraryAllocator,
-    /// Platform-specific storage
-    platform: Platform,
-};
 
 /// Exit successfully at the end of the next loop
 pub fn quit() error{Quit}!void {
@@ -83,7 +71,7 @@ inline fn initPlatformAndAppAndCallOnStart() !*AppMemory {
     const gpa = default_init.gpa;
     const io = default_init.io;
 
-    const app_memory: *AppMemory = &default_app_memory;
+    const app_memory: *AppMemory = &AppMemory.global_instance;
     app_memory.* = .{
         .app = undefined,
         .platform = .uninitialized,
@@ -104,8 +92,8 @@ inline fn handleAppSdlEvent(app_memory: *AppMemory, event: *sdl.SDL_Event) !void
 
 inline fn handleAppLoop(app_memory: *AppMemory) !void {
     AppLoop: while (true) {
-        var event_it = app_memory.platform.events();
         if (build_options.has_sdl) {
+            var event_it = Platform.EventIterator.init(&app_memory.platform);
             while (event_it.next()) |ev| {
                 try handleAppSdlEvent(app_memory, ev);
                 if (has_triggered_app_quit) break :AppLoop;
@@ -237,7 +225,7 @@ const sdl_callback_entry = struct {
 
     inline fn sdlCatchUnhandledError(err: anyerror) sdl.SDL_AppResult {
         @import("sdl/SdlPlatform.zig").logUnhandledError(err);
-        switch (builtin.os.tag) {
+        switch (builtin.target.os.tag) {
             .freestanding, .other => {},
             else => if (@errorReturnTrace()) |trace| dumpErrorReturnTrace(trace),
         }

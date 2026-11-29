@@ -9,7 +9,7 @@ const PlatformError = @import("platform.zig").Platform.Error;
 
 const log = std.log.scoped(.GlobalCAllocator);
 
-const use_sdl_mutex = builtin.os.tag == .freestanding or builtin.object_format == .c;
+const use_sdl_mutex = builtin.target.os.tag == .freestanding or builtin.object_format == .c;
 
 var instance: ?*CLibraryAllocator = null;
 

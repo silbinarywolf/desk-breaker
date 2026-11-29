@@ -161,12 +161,12 @@ pub const TimerId = enum(i32) {
     _,
 
     pub inline fn fromIndex(index: usize) TimerId {
-        return @enumFromInt(index);
+        return @fromBackingInt(@intCast(index));
     }
 
     /// Returns the existing index for the timer or null if it does not exist yet
     pub inline fn existingIndex(id: TimerId) ?u31 {
-        const index = @intFromEnum(id);
+        const index = @backingInt(id);
         if (index < 0) return null;
         return @intCast(index);
     }
@@ -414,32 +414,10 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
         };
     }
 
-    // Setup platform
-    {
-        // Make the event polling wait
-        // if (!sdl.SDL_SetHint(sdl.SDL_HINT_MAIN_CALLBACK_RATE, "waitevent")) return error.SdlFailed;
-
-        // NOTE(jae): 2026-06-30
-        // If we're on Linux and have X11 or XWayland, prefer it over Wayland
-        // - I can control where the "Incoming Break" window gets created
-        if (comptime builtin.os.tag == .linux and !builtin.abi.isAndroid()) {
-            // NOTE(jae): 2026-07-01
-            // Only force fallback to X11/Xwayland if there is no existing hint
-            const video_driver_hint = sdl.SDL_GetHint(sdl.SDL_HINT_VIDEO_DRIVER);
-            if (video_driver_hint == null) {
-                const video_driver_count: u32 = @intCast(sdl.SDL_GetNumVideoDrivers());
-                for (0..video_driver_count) |video_driver_index| {
-                    const video_driver_name_cstr = sdl.SDL_GetVideoDriver(@intCast(video_driver_index));
-                    if (video_driver_name_cstr == null) continue;
-                    const video_driver_name = std.mem.span(video_driver_name_cstr);
-                    if (std.mem.eql(u8, video_driver_name, "x11")) {
-                        if (!sdl.SDL_SetHint(sdl.SDL_HINT_VIDEO_DRIVER, "x11")) return error.SdlFailed;
-                        break;
-                    }
-                }
-            }
-        }
-    }
+    // Make the event polling wait
+    // if (de.Options.default.platform_type == .sdl_callback) {
+    //     if (!sdl.SDL_SetHint(sdl.SDL_HINT_MAIN_CALLBACK_RATE, "callback")) return error.SdlFailed;
+    // }
 
     // Setup platform, ie. SDL_Init
     try startup.platform.init(gpa, io, .{});
@@ -467,22 +445,6 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
     var icon_red = try Image.loadPngFromBuffer(gpa, @embedFile("resources/icon_red.png"));
     errdefer icon_red.deinit(gpa);
 
-    // detect tray support
-    const has_tray_support: bool = blk: {
-        // NOTE(jae): 2025-05-25 - https://github.com/libsdl-org/SDL/issues/13119
-        // Workaround issue where calling SDL_CreateTray before creating a window triggers SDL_EVENT_QUIT
-        const last_window_close_hint = sdl.SDL_GetHint(sdl.SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE);
-        defer _ = sdl.SDL_SetHint(sdl.SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, last_window_close_hint);
-        assert(sdl.SDL_SetHint(sdl.SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"));
-
-        const tray = sdl.SDL_CreateTray(null, App.Name) orelse {
-            log.debug("CreateTray failed: {s}", .{sdl.SDL_GetError()});
-            break :blk false;
-        };
-        sdl.SDL_DestroyTray(tray);
-        break :blk true;
-    };
-
     app.* = .{
         .mode = .regular,
         .io = io,
@@ -493,7 +455,7 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
         .icon_red = icon_red,
         .icon_flash_timer = Timer.start(),
         .window = null,
-        .has_tray_support = has_tray_support,
+        .has_tray_support = app.tray != null,
         .tray = null,
         .user_settings = user_settings,
         .activity_timer = Timer.start(),
@@ -547,35 +509,9 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
         }
     }
 
-    // If using Linux and X11, then setup that we have global mouse support
-    if (comptime builtin.os.tag == .linux and !builtin.abi.isAndroid()) {
-        const video_driver_c = sdl.SDL_GetCurrentVideoDriver();
-        if (video_driver_c != null) {
-            const video_driver = std.mem.span(sdl.SDL_GetCurrentVideoDriver());
-            if (std.mem.eql(u8, video_driver, "x11")) {
-                app.has_global_mouse_support = true;
-            }
-        }
-    }
-
     // Setup Wayland if available for checking input idle notifications
     try WaylandState.init();
     errdefer WaylandState.deinit();
-
-    if (!app.has_global_mouse_support) {
-        // NOTE(jae): 2025-12-28
-        // Hack, if the user has no global mouse support, then assume they are always active
-        // at their computer.
-        //
-        // For Wayland, it'd be ideal we could use the 'ext_idle_notifier' protocol instead
-        // See: https://wayland.app/protocols/ext-idle-notify-v1
-        //
-        // However, for now Bazzite supports x11, so we default to that.
-        app.is_user_active = true;
-    } else {
-        // Setup initial "previous mouse position"
-        _ = sdl.SDL_GetGlobalMouseState(&app.prev_mouse_pos.x, &app.prev_mouse_pos.y);
-    }
 }
 
 pub fn deinit(app: *App) void {
@@ -807,7 +743,7 @@ pub fn onIterate(app: *App) !void {
 
             const is_main_window_minimized_or_occluded = blk: {
                 const app_window = app.window orelse break :blk false;
-                const window_flags = sdl.SDL_GetWindowFlags(app_window.window.internal);
+                const window_flags = app_window.window.internal.GetWindowFlags();
                 break :blk (window_flags & sdl.SDL_WINDOW_MINIMIZED != 0) or
                     (window_flags & sdl.SDL_WINDOW_OCCLUDED != 0);
             };
@@ -1364,14 +1300,14 @@ pub fn time_till_next_timer_complete(app: *App) ?NextTimer {
                 const existing_next_timer: NextTimer = next_timer orelse {
                     // If no existing timer set, then
                     next_timer = .{
-                        .id = @enumFromInt(i),
+                        .id = @fromBackingInt(@intCast(i)),
                         .time_till_next_break = diff,
                     };
                     continue;
                 };
                 if (diff.nanoseconds < existing_next_timer.time_till_next_break.nanoseconds) {
                     next_timer = .{
-                        .id = @enumFromInt(i),
+                        .id = @fromBackingInt(@intCast(i)),
                         .time_till_next_break = diff,
                     };
                 }
@@ -1484,7 +1420,7 @@ pub fn change_mode(app: *App, new_mode: Mode) !void {
                     .always_on_top = true,
                     .pos = .bottom_right,
                     .size = .{ .pixels = .{ .x = 200, .y = 200 } },
-                    .display = .fromSdl(app.user_settings.settings.display_index.toSdl()),
+                    .display = try .fromSdl(app.user_settings.settings.display_index.toSdl()),
                     // NOTE(jae): 2025-12-27
                     // Attempt to have the *audacity* on my own computer to get a
                     // a window to pop up in the right-bottom corner of the screen with Wayland (and fail)
@@ -1517,7 +1453,7 @@ pub fn change_mode(app: *App, new_mode: Mode) !void {
                 // NOTE(jae): 2026-07-03
                 // .maximized = Take up as much of the screen as possible excluding the taskbar
                 .size = .maximized,
-                .display = .fromSdl(app.user_settings.settings.display_index.toSdl()),
+                .display = try .fromSdl(app.user_settings.settings.display_index.toSdl()),
             }) catch |err| {
                 log.err("taking_break: failed to init window after creation: {}", .{err});
                 return err;

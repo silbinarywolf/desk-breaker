@@ -5,7 +5,7 @@
             "label": "Zig Build Debug",
             "type": "shell",
             "command": "zig",
-            "args": ["build", "-freference-trace=8"],
+            "args": ["build", "-Duse_llvm_for_debug_symbols", "-freference-trace=8"],
             "problemMatcher": [],
             "group": {
                 "kind": "build",

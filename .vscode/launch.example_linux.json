@@ -2,14 +2,17 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Run Debug (Native)",
+            "name": "Run Debug",
             "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}/zig-out/bin/desk-breaker",
             "preLaunchTask": "Zig Build Debug",
             "cwd": "${workspaceFolder}/zig-out/bin",
             "console": "internalConsole",
-            "internalConsoleOptions": "openOnSessionStart"
+            "internalConsoleOptions": "openOnSessionStart",
+            "initCommands": [
+                "command source ${workspaceFolder}/jaetools/.lldbinit"
+            ]
         }
     ]
 }

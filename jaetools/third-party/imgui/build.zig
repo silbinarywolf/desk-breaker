@@ -21,7 +21,18 @@ const FontBackend = enum {
 
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
+    const root_optimize = b.standardOptimizeOption(.{});
+    const optimize: std.lang.Optimize = switch (target.result.os.tag) {
+        // ImGui::FixupKeyChord has miscompilation error with psp-gcc
+        // when building under .safe
+        // ie. 'In function 'ImGuiKeyChord ImGui::FixupKeyChord(ImGuiKeyChord)'
+        //     internal compiler error: in mips_load_store_insns, at config/mips/mips.cc:3149
+        .psp => switch (root_optimize) {
+            .safe => .fast,
+            else => root_optimize,
+        },
+        else => root_optimize,
+    };
     const backend_renderer: Backend = b.option(
         Backend,
         "backend",

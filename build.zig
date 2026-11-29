@@ -12,6 +12,8 @@ const enable_android_build = false;
 const app_name = "Desk Breaker";
 
 pub fn build(b: *std.Build) !void {
+    const use_llvm_for_debug_symbols = b.option(bool, "use_llvm_for_debug_symbols", "build with LLVM/LLDB to get debugging symbols") orelse null;
+
     const exe_suffix = if (b.option([]const u8, "binSuffix", "update the binary built suffix, used by CI for '{app}-windows.exe'")) |suffix|
         b.fmt("-{s}", .{suffix})
     else
@@ -239,10 +241,6 @@ pub fn build(b: *std.Build) !void {
 
         // add Wayland module if building on Linux
         if (target.result.os.tag == .linux and !target.result.abi.isAndroid()) {
-            // NOTE(jae): 2026-06-30
-            // Cannot link wayland-client on Windows
-            const is_build_os_linux = comptime builtin.os.tag == .linux and !builtin.abi.isAndroid();
-
             // const wayland_sdl_ffi_module_name: [:0]const u8 = "";
             const wayland_ffi_sdl_module_name: [:0]const u8 = "wayland_sdl_ffi";
             const wayland_gen_mod: *std.Build.Module = waylandblk: {
@@ -252,18 +250,19 @@ pub fn build(b: *std.Build) !void {
                     // NOTE(jae): 2026-01-03
                     // Inlined the generated Zig file as "wayland-gen.zig" but it's cut-down to the exact deps that I need
                     break :waylandblk b.createModule(.{
-                        .root_source_file = if (builtin.zig_version.major == 0 and builtin.zig_version.minor <= 16)
-                            b.path("src/wayland_custom/wayland-gen-016.zig")
-                        else
-                            b.path("src/wayland_custom/wayland-gen-017.zig"),
+                        .root_source_file = b.path("src/wayland_custom/wayland-gen-017.zig"),
                         .target = target,
                         .optimize = optimize,
                     });
                 } else {
+                    // NOTE(jae): 2026-06-30
+                    // Cannot link wayland-client on Windows
+                    const is_build_os_linux = comptime builtin.os.tag == .linux and !builtin.abi.isAndroid();
                     if (!is_build_os_linux) @panic("NOTE: Cannot build on Windows right now");
 
-                    const wayland_protocols_dep = b.lazyDependency("wayland_protocols", .{}) orelse return;
-                    var scanner = @import("wayland").Scanner.create(b, .{
+                    const wayland_protocols_dep = try b.dependencyLazy("wayland_protocols", .{});
+                    const wayland = b.lazyImport(@This(), "wayland") orelse return error.LazyDependencyNeeded;
+                    var scanner = wayland.Scanner.create(b, .{
                         .ffi_import = if (wayland_ffi_sdl_module_name.len > 0)
                             wayland_ffi_sdl_module_name
                         else
@@ -337,13 +336,12 @@ pub fn build(b: *std.Build) !void {
             b.addExecutable(.{
                 .name = exe_name,
                 .root_module = app,
+                .use_llvm = use_llvm_for_debug_symbols,
+                .use_lld = use_llvm_for_debug_symbols,
                 // NOTE(jae): 2024-07-06
                 // Fails to compile on Zig 0.13.0 with single threaded true
                 // when compiling C++
                 // .single_threaded = true,
-                // NOTE(jae): 2024-05-12
-                // Testing with the Zig x86 compiler
-                // .use_llvm = false,
             });
 
         if (!target.result.abi.isAndroid()) {

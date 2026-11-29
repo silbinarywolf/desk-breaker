@@ -1,3 +1,4 @@
+const mem = @import("std").mem;
 const builtin = @import("builtin");
 const build_options = @import("../build_options.zig");
 const Window = @import("SdlWindow.zig");
@@ -12,22 +13,20 @@ internal: *sdl.SDL_Renderer,
 pub const InitRendererError = SdlPlatform.Error || Allocator.Error;
 
 pub fn init(window: *Window) InitRendererError!SdlRenderer {
-    const default_renderer: ?[*:0]const u8 = switch (root_options.renderer_type) {
-        .default => null,
-        .software => switch (builtin.os.tag) {
-            // NOTE(Jae): 2025-01-23
-            // SDL 3.2.0: Force hardware rendering. MacOs software rendering has an issue where
-            // it seems to just... not clear the window. Cannot repro on Windows or Linux.
-            .macos => null,
-            // NOTE(jae): 2026-17-01
-            // On other OSes, just use hardware rendering
-            .freestanding => null,
-            else => sdl.SDL_SOFTWARE_RENDERER,
-        },
-    };
-    const renderer: *sdl.SDL_Renderer = sdl.SDL_CreateRenderer(window.internal, default_renderer) orelse
+    const renderer: *sdl.SDL_Renderer = sdl.SDL_CreateRenderer(window.internal, null) orelse
         return error.SdlFailed;
     errdefer sdl.SDL_DestroyRenderer(renderer);
+
+    // Handle window flicker
+    //
+    // However, SDL might need to recreate your window at that point, which may cause the window to appear briefly, and then
+    // flicker as it is recreated. The correct approach to this is to create the window with the
+    // SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN property set to true, then create the renderer, then show the window with SDL_ShowWindow().
+    //
+    // From docs: https://wiki.libsdl.org/SDL3/SDL_CreateWindowWithProperties
+    if (!window.internal.ShowWindow()) {
+        return error.SdlFailed;
+    }
 
     return .{
         .internal = renderer,

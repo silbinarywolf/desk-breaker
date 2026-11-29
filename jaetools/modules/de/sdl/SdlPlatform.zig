@@ -12,8 +12,15 @@ const de_options = @import("../RootOptions.zig").current;
 const log = @import("std").log.scoped(.sdl);
 
 is_initialized: bool,
-/// If set to 0, just call SDL_PollEvent, otherwise if non-0 value then use SDL_WaitEventTimeout.
+
+/// Set how long to wait for events until timing out in milliseconds.
+///
+/// If set to zero (default), call SDL_PollEvent,        then we don't block waiting for keyboard, mouse, etc events
+/// If set to non-zero,       call SDL_WaitEventTimeout, then we block waiting for input until N milliseconds passes
 wait_timeout: u16,
+/// Computed from app or SDL3 configuration on start-up, used by Window logic to decide
+/// on window behaviour
+video_driver: VideoDriver,
 
 pub const Options = struct {};
 
@@ -22,47 +29,75 @@ pub const Error = error{SdlFailed};
 pub const uninitialized: Platform = .{
     .is_initialized = false,
     .wait_timeout = undefined,
+    .video_driver = undefined,
 };
 
-pub fn init(platform: *Platform, gpa: Allocator, io: Io, _: Options) !void {
+pub fn init(platform: *Platform, _: Allocator, _: Io, _: Options) !void {
     if (platform.is_initialized) @panic("cannot call init more than once");
-    _ = gpa;
-    _ = io;
 
     // NOTE(jae): 2026-06-30
     // If we're on Linux and have X11 or XWayland, prefer it over Wayland to have
     // more control of creation of multiple windows.
-    if (!builtin.abi.isAndroid()) {
-        switch (builtin.os.tag) {
-            .linux => {
-                switch (de_options.window_constraint) {
-                    .single_window => {
-                        const wayland_scale_hint = sdl.SDL_GetHint(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY);
-                        if (wayland_scale_hint == null) {
-                            if (!sdl.SDL_SetHint(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, "1")) return error.SdlFailed;
+    set_preferred_video_driver: switch (builtin.target.os.tag) {
+        .linux => {
+            if (builtin.target.abi.isAndroid()) {
+                break :set_preferred_video_driver;
+            }
+            switch (de_options.window_constraint) {
+                .sdl3_default => {
+                    // NOTE(jae): 2026-11-15
+                    // We do further setup after SDL_Init
+                },
+                .prefer_x11 => {
+                    // NOTE(jae): 2026-07-01
+                    // Only force fallback to X11/Xwayland if there is no existing hint
+                    const video_driver_hint = sdl.SDL_GetHint(sdl.SDL_HINT_VIDEO_DRIVER);
+                    if (video_driver_hint != null) {
+                        // If user set a hint explicitly, ignore
+                        break :set_preferred_video_driver;
+                    }
+                    const video_driver_count: u32 = @intCast(sdl.SDL_GetNumVideoDrivers());
+                    var video_driver_index: c_int = 0;
+                    while (video_driver_index < video_driver_count) : (video_driver_index += 1) {
+                        const video_driver_name_cstr = sdl.SDL_GetVideoDriver(video_driver_index);
+                        const video_driver = try VideoDriver.fromSdl(video_driver_name_cstr);
+                        switch (video_driver) {
+                            .x11 => {
+                                if (!sdl.SDL_SetHint(sdl.SDL_HINT_VIDEO_DRIVER, "x11")) return error.SdlFailed;
+                                break;
+                            },
+                            .unknown, .wayland => {},
                         }
-                    },
-                    .multiple_window => {
-                        // NOTE(jae): 2026-07-01
-                        // Only force fallback to X11/Xwayland if there is no existing hint
-                        const video_driver_hint = sdl.SDL_GetHint(sdl.SDL_HINT_VIDEO_DRIVER);
-                        if (video_driver_hint == null) {
-                            const video_driver_count: u32 = @intCast(sdl.SDL_GetNumVideoDrivers());
-                            for (0..video_driver_count) |video_driver_index| {
-                                const video_driver_name_cstr = sdl.SDL_GetVideoDriver(@intCast(video_driver_index));
-                                if (video_driver_name_cstr == null) continue;
-                                const video_driver_name = mem.span(video_driver_name_cstr);
-                                if (mem.eql(u8, video_driver_name, "x11")) {
-                                    if (!sdl.SDL_SetHint(sdl.SDL_HINT_VIDEO_DRIVER, "x11")) return error.SdlFailed;
-                                    break;
-                                }
-                            }
-                        }
-                    },
-                }
-            },
-            else => {},
-        }
+                    }
+                },
+            }
+        },
+        else => {},
+    }
+
+    switch (de_options.renderer_type) {
+        .default => {},
+        .prefer_software => render_driver: {
+            const render_driver_hint_ptr = sdl.SDL_GetHint(sdl.SDL_HINT_RENDER_DRIVER);
+            if (render_driver_hint_ptr != null) {
+                // Fallback to letting SDL3 use the hint
+                break :render_driver;
+            }
+            switch (builtin.target.os.tag) {
+                // NOTE(jae): 2026-11-28
+                // Tested this for Windows / Linux-X11.
+                .windows, .linux => {
+                    if (!sdl.SDL_SetHint(sdl.SDL_HINT_RENDER_DRIVER, sdl.SDL_SOFTWARE_RENDERER)) return error.SdlFailed;
+                },
+                // NOTE(Jae): 2025-01-23
+                // SDL 3.2.0: Force hardware rendering. MacOs software rendering has an issue where
+                // it seems to just... not clear the window. Cannot repro on Windows or Linux.
+                .macos => {},
+                // NOTE(jae): 2026-17-01
+                // On other OSes, just use default (likely hardware) rendering
+                else => {},
+            }
+        },
     }
 
     if (!sdl.SDL_SetAppMetadata(de_options.application_name, de_options.application_version, de_options.application_identifier)) {
@@ -73,9 +108,23 @@ pub fn init(platform: *Platform, gpa: Allocator, io: Io, _: Options) !void {
     }
     errdefer sdl.SDL_Quit();
 
+    const video_driver = try VideoDriver.fromSdl(sdl.SDL_GetCurrentVideoDriver());
+    switch (video_driver) {
+        .unknown, .x11 => {},
+        .wayland => {
+            // NOTE(jae): 2026-11-15
+            // If using Wayland, use scaling workaround by default for now for better ImGui support
+            const wayland_scale_hint = sdl.SDL_GetHint(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY);
+            if (wayland_scale_hint == null) {
+                if (!sdl.SDL_SetHint(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, "1")) return error.SdlFailed;
+            }
+        },
+    }
+
     platform.* = .{
         .is_initialized = false,
         .wait_timeout = 0,
+        .video_driver = video_driver,
     };
 }
 
@@ -104,6 +153,15 @@ pub const EventIterator = struct {
     sdl_event: sdl.SDL_Event,
     is_polling_events: bool,
 
+    /// Used internally.
+    pub fn init(platform: *Platform) EventIterator {
+        return .{
+            .platform = platform,
+            .is_polling_events = platform.wait_timeout == 0,
+            .sdl_event = undefined,
+        };
+    }
+
     pub fn next(it: *EventIterator) ?*sdl.SDL_Event {
         const event = &it.sdl_event;
         const res = if (it.is_polling_events)
@@ -117,15 +175,6 @@ pub const EventIterator = struct {
         return event;
     }
 };
-
-/// Used internally.
-pub fn events(platform: *Platform) EventIterator {
-    return .{
-        .platform = platform,
-        .is_polling_events = platform.wait_timeout == 0,
-        .sdl_event = undefined,
-    };
-}
 
 pub inline fn logUnhandledError(err: anyerror) void {
     switch (err) {
@@ -150,5 +199,26 @@ pub fn sdlGetError() [*c]const u8 {
     if (error_message.len == 0) return null;
     return error_message;
 }
+
+const VideoDriver = enum {
+    /// Not explicitly handling behaviour for that driver,
+    /// ie. "windows", "cocoa", "DIVE", "VMAN"
+    unknown,
+    x11,
+    wayland,
+
+    /// Uses result of functions like SDL_GetCurrentVideoDriver
+    pub fn fromSdl(video_driver_cstr: [*c]const u8) error{SdlFailed}!VideoDriver {
+        if (video_driver_cstr == null) return error.SdlFailed;
+        const video_driver_name = mem.span(video_driver_cstr);
+        if (mem.eql(u8, video_driver_name, "x11")) {
+            return .x11;
+        }
+        if (mem.eql(u8, video_driver_name, "wayland")) {
+            return .wayland;
+        }
+        return .unknown;
+    }
+};
 
 const Platform = @This();

@@ -16,7 +16,7 @@ const log = std.log.scoped(.wayland);
 /// Store wayland state globally for convenience for now
 var wayland_state_data: WaylandState = .uninitialized;
 
-initialized_dll: bool,
+init_state: InitState,
 owned_display: ?*wl.Display,
 seat: ?*wl.Seat,
 idle_notifier: ?*IdleNotifierV1,
@@ -24,12 +24,24 @@ idle_notification: ?*IdleNotificationV1,
 idle_state: std.atomic.Value(IdleState),
 
 const uninitialized: WaylandState = .{
-    .initialized_dll = false,
+    .init_state = .not_initialized,
     .owned_display = null,
     .seat = null,
     .idle_notifier = null,
     .idle_notification = null,
     .idle_state = .init(.unknown),
+};
+
+const InitState = enum {
+    not_initialized,
+    unsupported,
+    /// initialization was at least called already but partially failed
+    failed_after_dll_load,
+    success,
+
+    pub fn hasCalledInit(is: InitState) bool {
+        return is != .not_initialized;
+    }
 };
 
 pub const IdleState = enum(u8) {
@@ -55,28 +67,39 @@ pub fn deinit() void {
     if (!has_wayland_support) return;
 
     const wayland_state = &wayland_state_data;
-    if (!wayland_state.initialized_dll) return;
-    const owned_display = wayland_state.owned_display orelse return;
-    if (wayland_state.idle_notification) |idle_notification| idle_notification.destroy();
-    if (wayland_state.idle_notifier) |idle_notifier| idle_notifier.destroy();
-    if (wayland_state.seat) |seat| seat.destroy();
-    owned_display.disconnect();
+    switch (wayland_state.init_state) {
+        .not_initialized, .unsupported => {},
+        .failed_after_dll_load => {},
+        .success => {
+            if (wayland_state.idle_notification) |in| in.destroy();
+            if (wayland_state.idle_notifier) |in| in.destroy();
+            if (wayland_state.seat) |s| s.destroy();
+            if (wayland_state.owned_display) |od| od.disconnect();
+        },
+    }
 }
 
 /// init our IdleNotification logic
 /// Based on logic from: https://github.com/rcaelers/workrave/blob/main/libs/input-monitor/src/unix/WaylandInputMonitor.cc#L98C7-L98C22
 fn initInner() InitError!void {
-    wayland.ffi.load() catch |err| switch (err) {
-        error.WaylandClientNotFound => {
-            log.info("wayland-client.so not found, cannot detect using idle notify", .{});
-            return;
-        },
-        error.WaylandClientFunctionNotFound => {
-            log.err("wayland-client had missing functions, cannot use idle notify ", .{});
-            return;
-        },
-        else => |serr| return serr,
+    // If already called, then exit early
+    if (wayland_state_data.init_state != .not_initialized) {
+        return;
+    }
+
+    // Load Wayland from DLL
+    wayland.ffi.load() catch |err| {
+        wayland_state_data.init_state = .unsupported;
+        return switch (err) {
+            error.WaylandClientNotFound => {
+                log.info("wayland-client.so not found, cannot detect using idle notify", .{});
+            },
+            error.WaylandClientFunctionNotFound => {
+                log.err("wayland-client had missing functions, cannot use idle notify ", .{});
+            },
+        };
     };
+    errdefer wayland_state_data.init_state = .failed_after_dll_load;
 
     const display = try wl.Display.connect(null);
     errdefer display.disconnect();
@@ -86,7 +109,6 @@ fn initInner() InitError!void {
 
     // Setup listener and then call "roundtrip" to trigger them
     const wayland_state = &wayland_state_data;
-    wayland_state.initialized_dll = true;
     registry.setListener(*WaylandState, handleGlobalListener, &wayland_state_data);
     errdefer if (wayland_state.idle_notifier) |idle_notifier| idle_notifier.destroy();
     errdefer if (wayland_state.seat) |seat| seat.destroy();
@@ -98,16 +120,19 @@ fn initInner() InitError!void {
     // Consider fallback to older/other idle protocol depending on version
     // https://github.com/rcaelers/workrave/blob/main/libs/input-monitor/src/unix/WaylandInputMonitor.cc#L98C7-L98C22
     const idle_notification = try idle_notifier.getInputIdleNotification(1000, seat);
+    errdefer idle_notification.destroy();
+
     wayland_state.owned_display = display;
     wayland_state.idle_notification = idle_notification;
     idle_notification.setListener(*WaylandState, handleIdleListener, wayland_state);
+
+    wayland_state.init_state = .success;
 }
 
 /// Returns .unknown on non-Linux operating systems and current idle state for Wayland
 /// if the ext_idle_notifier protocol is supported
 pub inline fn idleState() IdleState {
     if (!has_wayland_support) return .unknown;
-    if (!wayland_state_data.initialized_dll) return .unknown;
 
     return wayland_state_data.idle_state.load(.monotonic);
 }
@@ -115,7 +140,6 @@ pub inline fn idleState() IdleState {
 /// processEvents will process events subscribed to like InputIdleNotification
 pub fn processEvents() error{RoundtripFailed}!void {
     if (!has_wayland_support) return;
-    if (!wayland_state_data.initialized_dll) return;
 
     const owned_display = wayland_state_data.owned_display orelse return;
     if (owned_display.roundtrip() != .SUCCESS) return error.RoundtripFailed;
