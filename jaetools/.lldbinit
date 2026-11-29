@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+
+# Setup LLDB to have nicer slice/Zig primitive debugging
+#
+# Instead of putting this in my $HOME directory as recommended, I wanted to set
+# this up in a way that can be reused across my projects easily.
+# 
+# NOTE(jae): 2026-11-14
+# Requires "use_llvm": true for addExecutable
+#
+# https://codeberg.org/ziglang/zig#pretty-printers
+
+# command script import $ZIG_PATH/lib/lldb/pretty_printers.py
+command script import ./jaetools/lldb/pretty_printers.py
+
+# If you will be using Zig's LLVM backend
+type category enable zig.lang
+type category enable zig.std
+
+# If you will be debugging a Zig compiler built using Zig's self-hosted backends
+# type category enable zig.compiler
+
+# If you will be debugging a Zig compiler built using Zig's LLVM backend without using the LLDB fork
+# type category enable zig

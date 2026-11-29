@@ -3,7 +3,7 @@
     .name = .desk_breaker,
     .version = "0.0.0",
     .minimum_zig_version = "0.16.0",
-    .zig_version = "0.17.0",
+    .zig_version = "0.17.1",
     .dependencies = .{
         .jaetools = .{
             .path = "jaetools",
@@ -16,6 +16,7 @@
         .wayland = .{
             .url = "git+https://codeberg.org/ifreund/zig-wayland.git#94db7ba4e0a6b4780a16dbc74c7a2c88f1ebf502",
             .hash = "wayland-0.8.0-dev-lQa1kuf8AQCeoam8G-XPyaIYvIOk3_wgsspwi4nT_L5q",
+            .lazy = true,
         },
         .wayland_protocols = .{
             .url = "git+https://gitlab.freedesktop.org/wayland/wayland-protocols.git#35d9638cf0c3f0bbf0c42996580a284f3d8ce564",

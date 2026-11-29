@@ -55,8 +55,11 @@ const Type = enum {
 };
 
 pub fn init(options: Options) FrameTimer {
-    const clocks_per_second: u32 = @intCast(sdl.SDL_GetPerformanceFrequency());
+    const clocks_per_second: u32 = @intCast(sdl.SDL_GetPerformanceFrequency()); // ie. 1_000_000_000 <- On Linux
     const prev_frame_time = sdl.SDL_GetPerformanceCounter();
+    // if (!sdl.SDL_SetHint(sdl.SDL_HINT_MAIN_CALLBACK_RATE, "120")) {
+    //     @panic("unable to set tick callback rate");
+    // }
     // TODO: Compute hz from the current Window
     // const display_mode = sdl.SDL_GetCurrentDisplayMode(0);
     return .{
@@ -74,7 +77,8 @@ pub fn init(options: Options) FrameTimer {
         .averager_residual = 0,
         .prev_frame_time = prev_frame_time,
         .frame_accumulator = 0,
-        .trigger_resync = false,
+        // First frame should be forced to sync
+        .trigger_resync = true,
         .delta_time = undefined,
         .start_frame_time_for_os_delay = undefined,
     };
@@ -177,14 +181,16 @@ pub fn callFixedAndVariableUpdate(frame_timer: *FrameTimer, app: anytype) !void 
             log.err("TODO: handle interpolation in onDraw arg", .{});
         },
         .locked => {
-            var it = frame_timer.lockedFrameIterator();
-            while (it.next()) {
-                try App.onFixedUpdate(FixedUpdate{
-                    .delta_time = frame_timer.fixed_delta_time,
-                }, app);
-                try App.onVariableUpdate(VariableUpdate{
-                    .delta_time = frame_timer.fixed_delta_time,
-                }, app);
+            while (frame_timer.frame_accumulator >= frame_timer.desired_frametime * frame_timer.update_multiplicity) {
+                for (0..frame_timer.update_multiplicity) |_| {
+                    try App.onFixedUpdate(FixedUpdate{
+                        .delta_time = frame_timer.fixed_delta_time,
+                    }, app);
+                    try App.onVariableUpdate(VariableUpdate{
+                        .delta_time = frame_timer.fixed_delta_time,
+                    }, app);
+                    frame_timer.frame_accumulator -= frame_timer.desired_frametime;
+                }
             }
         },
     }
@@ -201,27 +207,6 @@ pub fn delay(frame_timer: *const FrameTimer) void {
         sdl.SDL_Delay(delay_in_milliseconds);
     }
 }
-
-pub fn lockedFrameIterator(ft: *FrameTimer) LockedFrameIterator {
-    return .{
-        .ft = ft,
-        .update_multiplicity_index = 0,
-    };
-}
-
-pub const LockedFrameIterator = struct {
-    ft: *FrameTimer,
-    update_multiplicity_index: u24,
-
-    pub fn next(it: *LockedFrameIterator) bool {
-        const ft = it.ft;
-        if (ft.frame_accumulator < ft.desired_frametime * ft.update_multiplicity) return false;
-        if (it.update_multiplicity_index >= ft.update_multiplicity) return false;
-        ft.frame_accumulator -= ft.desired_frametime;
-        it.update_multiplicity_index += 1;
-        return true;
-    }
-};
 
 fn getSnapFrequencies(clocks_per_second: u32, refresh_rate: u24) [8]u32 {
     // Get the refresh rate of the display

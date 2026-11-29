@@ -5,6 +5,7 @@ const Allocator = @import("std").mem.Allocator;
 const vector = @import("../vector.zig");
 const Vector2i = vector.Vector2i;
 const Vector2us = vector.Vector2us;
+const AppMemory = @import("../AppMemory.zig");
 const de_options = @import("../RootOptions.zig").current;
 
 const sdl = @import("sdl");
@@ -12,37 +13,37 @@ const sdl = @import("sdl");
 const log = std.log.scoped(.Window);
 const assert = std.debug.assert;
 
-/// unstable identifier that can change when a monitor is connected or disconnected
+/// Maps to SDL_DisplayID.
+///
+/// This is a unique ID for a display for the time it is connected to the system,
+/// and is never reused for the lifetime of the application.
 pub const DisplayId = enum(u32) {
     _,
 
-    pub inline fn fromSdl(sdl_display_id: sdl.SDL_DisplayID) DisplayId {
-        return @enumFromInt(sdl_display_id);
+    // (SDL3 Documentation) The value 0 is an invalid ID
+    // Not using this because we validate before returning a 'DisplayId'
+    // none = 0,
+
+    /// Used by Desk Breaker
+    pub inline fn fromSdl(display_id: sdl.SDL_DisplayID) error{SdlFailed}!DisplayId {
+        if (display_id == 0) return error.SdlFailed;
+        return @fromBackingInt(display_id);
     }
 
-    fn toSdl(display_id: DisplayId) sdl.SDL_DisplayID {
-        return @intFromEnum(display_id);
+    inline fn toSdl(display_id: DisplayId) sdl.SDL_DisplayID {
+        return @backingInt(display_id);
     }
 };
 
-pub const Position = switch (de_options.window_constraint) {
-    // Cannot update window position for single window applications
-    .single_window => union(enum) {
-        default: void,
-    },
-    // Allow choosing position of window for multiple window applications
-    .multiple_window => union(enum) {
-        default: void,
-        bottom_right: void,
-        // NOTE(jae): 2026-07-01
-        // Consider supporting window of specific size
-        // pixels: Vector2i,
-    },
+pub const WindowPosition = union(enum) {
+    default: void,
+    /// Used by Desk Breaker to spawn a popup in the corner
+    bottom_right: void,
 };
 
 pub const Options = struct {
     title: [:0]const u8 = &[0:0]u8{},
-    pos: Position = .default,
+    pos: WindowPosition = .default,
     size: Size,
     resizeable: bool = false,
     /// SDL3: SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN defaults to true
@@ -104,8 +105,7 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
     //     if (!sdl.SDL_SetBooleanProperty(props, sdl.SDL_PROP_WINDOW_CREATE_TOOLTIP_BOOLEAN, true)) return error.SdlFailed;
     // }
 
-    const display_id = if (options.display) |display_id| display_id.toSdl() else sdl.SDL_GetPrimaryDisplay();
-    if (display_id == 0) return error.SdlFailed;
+    const display_id: DisplayId = if (options.display) |display_id| display_id else try getPrimaryDisplayId();
     // const main_scale = sdl.SDL_GetDisplayContentScale(display_id);
     // if (main_scale == 0.0) return error.SdlFailed;
     // const pixel_density = sdl.SDL_GetWindowPixelDensity(window_id); // ie. MacOS Retina screens
@@ -115,20 +115,38 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
     if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, window_size.x)) return error.SdlFailed;
     if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, window_size.y)) return error.SdlFailed;
 
-    switch (de_options.window_constraint) {
-        .single_window => {},
-        .multiple_window => {
+    // Handle window flicker
+    //
+    // However, SDL might need to recreate your window at that point, which may cause the window to appear briefly, and then
+    // flicker as it is recreated. The correct approach to this is to create the window with the
+    // SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN property set to true, then create the renderer, then show the window with SDL_ShowWindow().
+    //
+    // From docs: https://wiki.libsdl.org/SDL3/SDL_CreateWindowWithProperties
+    if (!sdl.SDL_SetBooleanProperty(props, sdl.SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true)) return error.SdlFailed;
+
+    switch (AppMemory.global_instance.platform.video_driver) {
+        .wayland => {
+            // NOTE(jae): 2026-11-15
+            // Wayland can't position windows.
+            //
+            // const window_position = try computeDisplayBoundsFromSize(display_id, options.size);
+            // if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_X_NUMBER, window_position.x)) return error.SdlFailed;
+            // if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_Y_NUMBER, window_position.y)) return error.SdlFailed;
+        },
+        .x11, .unknown => {
             const display_pos_and_size = try computeDisplayBoundsFromSize(display_id, options.size);
-            const maybe_position: ?Vector2i = posblk: {
+            const window_position: Vector2i = posblk: {
                 switch (options.pos) {
                     .default => {
-                        if (display_pos_and_size.x != 0 or display_pos_and_size.y != 0) {
-                            break :posblk .{
-                                .x = @intCast(display_pos_and_size.x),
-                                .y = @intCast(display_pos_and_size.y),
-                            };
-                        }
-                        break :posblk null;
+                        // NOTE(jae): 2026-11-15
+                        // If you leave SDL_PROP_WINDOW_CREATE_X_NUMBER / SDL_PROP_WINDOW_CREATE_Y_NUMBER unset on Linux for X11/XWayland,
+                        // it'll spawn the window underneath the mouse cursor, not on the primary monitor.
+
+                        // Set to center of display
+                        break :posblk Vector2i{
+                            .x = display_pos_and_size.x + (display_pos_and_size.w / 2) - @divFloor(window_size.x, 2),
+                            .y = display_pos_and_size.y + (display_pos_and_size.h / 2) - @divFloor(window_size.y, 2),
+                        };
                     },
                     .bottom_right => {
                         break :posblk Vector2i{
@@ -138,10 +156,8 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
                     },
                 }
             };
-            if (maybe_position) |window_position| {
-                if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_X_NUMBER, window_position.x)) return error.SdlFailed;
-                if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_Y_NUMBER, window_position.y)) return error.SdlFailed;
-            }
+            if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_X_NUMBER, window_position.x)) return error.SdlFailed;
+            if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_Y_NUMBER, window_position.y)) return error.SdlFailed;
         },
     }
 
@@ -160,8 +176,8 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
         }
     }
 
-    if (!builtin.abi.isAndroid()) {
-        switch (builtin.os.tag) {
+    if (!builtin.target.abi.isAndroid()) {
+        switch (builtin.target.os.tag) {
             .windows, .linux, .macos => {
                 if (options.icon) |icon| {
                     if (!sdl.SDL_SetWindowIcon(window, icon))
@@ -189,13 +205,13 @@ pub fn deinit(window: *SdlWindow) void {
     window.* = undefined;
 }
 
-pub const Rect = struct {
+pub const WindowRect = struct {
     x: i32,
     y: i32,
     w: u31,
     h: u31,
 
-    fn fromSdl(rect: sdl.SDL_Rect) Rect {
+    fn fromSdl(rect: sdl.SDL_Rect) WindowRect {
         return .{
             .x = @intCast(rect.x),
             .y = @intCast(rect.y),
@@ -205,28 +221,28 @@ pub const Rect = struct {
     }
 };
 
-fn computeDisplayBoundsFromSize(display_id: sdl.SDL_DisplayID, window_size_option: Size) error{SdlFailed}!Rect {
+fn computeDisplayBoundsFromSize(display_id: DisplayId, window_size_option: Size) error{SdlFailed}!WindowRect {
     return switch (window_size_option) {
         // Measure entire screen if we're fullscreen or scaling down by N
         .windowed_fullscreen,
         .windowed_divided_by,
         .pixels,
-        => try sdlGetDisplayBounds(display_id),
+        => try getDisplayBounds(display_id),
         // Take into account taskbars, etc
-        .maximized => try sdlGetDisplayUsableBounds(display_id),
+        .maximized => try getDisplayUsableBounds(display_id),
     };
 }
 
-fn computeSizeFromDisplay(display_id: sdl.SDL_DisplayID, window_size_option: Size) error{SdlFailed}!Vector2i {
+fn computeSizeFromDisplay(display_id: DisplayId, window_size_option: Size) error{SdlFailed}!Vector2i {
     // NOTE(jae): 2026-07-08
     // Used to add pixel density to this value as well for MacOS retina support
     // but it makes the window larger than expected/wanted.
     const display_scale: f32 = blk: {
-        if (isWaylandAndScaleToDisplayIsOff()) {
-            const display_mode = @as(?*const sdl.SDL_DisplayMode, sdl.SDL_GetDesktopDisplayMode(display_id)) orelse return error.SdlFailed;
+        if (try isWaylandAndScaleToDisplayIsOff(null)) {
+            const display_mode = @as(?*const sdl.SDL_DisplayMode, sdl.SDL_GetDesktopDisplayMode(display_id.toSdl())) orelse return error.SdlFailed;
             break :blk display_mode.pixel_density;
         }
-        const content_scale = sdl.SDL_GetDisplayContentScale(display_id);
+        const content_scale = sdl.SDL_GetDisplayContentScale(display_id.toSdl());
         if (content_scale == 0.0) return error.SdlFailed;
         break :blk content_scale;
     };
@@ -283,31 +299,23 @@ fn computeSizeFromDisplay(display_id: sdl.SDL_DisplayID, window_size_option: Siz
 /// - wayland
 /// - SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1
 ///     - ...and that initialized as expected
-inline fn isWaylandAndScaleToDisplayIsOff() bool {
-    if (!isWayland()) {
+inline fn isWaylandAndScaleToDisplayIsOff(window: ?*const SdlWindow) error{SdlFailed}!bool {
+    if (AppMemory.global_instance.platform.video_driver != .wayland) {
         return false;
     }
     const wayland_scale_to_display = sdl.SDL_GetHintBoolean(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, false);
-    // NOTE(jae): 2026-10-10
-    // SDL_GetDisplayContentScale() != 1 if wayland_scale_to_display is true and didn't fail when initializing.
-    // ie. Check if 'video->scale_to_display_enabled' stayed true 'sdl3/src/video/wayland/SDL_waylandvideo.c'
-    if (wayland_scale_to_display and sdl.SDL_GetDisplayContentScale(sdl.SDL_GetPrimaryDisplay()) != 1) {
-        // If enabled hinting *AND* it worked when initializing
-        return false;
+    if (wayland_scale_to_display) {
+        const display_id: DisplayId = if (window) |w| try w.getDisplayId() else try getPrimaryDisplayId();
+        // NOTE(jae): 2026-10-10
+        // SDL_GetDisplayContentScale() != 1 if wayland_scale_to_display is true and didn't fail when initializing.
+        // ie. Check if 'video->scale_to_display_enabled' stayed true 'sdl3/src/video/wayland/SDL_waylandvideo.c'
+        if (sdl.SDL_GetDisplayContentScale(display_id.toSdl()) != 1) {
+            // If enabled hinting *AND* it worked when initializing
+            return false;
+        }
     }
     // Default behaviour of Wayland if 'SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY' isn't set.
     return true;
-}
-
-inline fn isWayland() bool {
-    return switch (builtin.os.tag) {
-        .linux => switch (de_options.window_constraint) {
-            .single_window => true,
-            // Use X11/XWayland
-            .multiple_window => false,
-        },
-        else => false,
-    };
 }
 
 /// This is a combination of the window pixel density and the display content scale, and is the expected scale for displaying content in this window.
@@ -316,8 +324,8 @@ inline fn isWayland() bool {
 ///
 /// Conceptually this value corresponds to the scale display setting, and is updated when that setting is changed,
 /// or the window moves to a display with a different scale setting.
-pub fn getDisplayScale(window: *SdlWindow) error{SdlFailed}!f32 {
-    if (isWaylandAndScaleToDisplayIsOff()) {
+pub fn getDisplayScale(window: *const SdlWindow) error{SdlFailed}!f32 {
+    if (try isWaylandAndScaleToDisplayIsOff(window)) {
         // This is default Wayland behaviour
         return 1;
     }
@@ -328,10 +336,21 @@ pub fn getDisplayScale(window: *SdlWindow) error{SdlFailed}!f32 {
     return scale;
 }
 
-fn sdlGetDisplayBounds(display_id: sdl.SDL_DisplayID) error{SdlFailed}!Rect {
+/// Call SDL_GetDisplayForWindow
+pub inline fn getDisplayId(window: *const SdlWindow) error{SdlFailed}!DisplayId {
+    return try DisplayId.fromSdl(sdl.SDL_GetDisplayForWindow(window.internal));
+}
+
+/// Call SDL_GetPrimaryDisplay
+inline fn getPrimaryDisplayId() error{SdlFailed}!DisplayId {
+    return try DisplayId.fromSdl(sdl.SDL_GetPrimaryDisplay());
+}
+
+/// Call SDL_GetDisplayBounds
+fn getDisplayBounds(display_id: DisplayId) error{SdlFailed}!WindowRect {
     var display_pos_and_size: sdl.SDL_Rect = undefined;
-    if (!sdl.SDL_GetDisplayBounds(display_id, &display_pos_and_size)) return error.SdlFailed;
-    return Rect.fromSdl(display_pos_and_size);
+    if (!sdl.SDL_GetDisplayBounds(display_id.toSdl(), &display_pos_and_size)) return error.SdlFailed;
+    return WindowRect.fromSdl(display_pos_and_size);
 }
 
 /// This is the same area as SDL_GetDisplayBounds() reports, but with portions reserved by the system removed.
@@ -339,10 +358,10 @@ fn sdlGetDisplayBounds(display_id: sdl.SDL_DisplayID) error{SdlFailed}!Rect {
 ///
 /// Setting a window to be fullscreen generally bypasses these unusable areas, so these are good guidelines for the maximum space
 /// available to a non-fullscreen window.
-fn sdlGetDisplayUsableBounds(display_id: sdl.SDL_DisplayID) error{SdlFailed}!Rect {
+fn getDisplayUsableBounds(display_id: DisplayId) error{SdlFailed}!WindowRect {
     var display_pos_and_size: sdl.SDL_Rect = undefined;
-    if (!sdl.SDL_GetDisplayUsableBounds(display_id, &display_pos_and_size)) return error.SdlFailed;
-    return Rect.fromSdl(display_pos_and_size);
+    if (!sdl.SDL_GetDisplayUsableBounds(display_id.toSdl(), &display_pos_and_size)) return error.SdlFailed;
+    return WindowRect.fromSdl(display_pos_and_size);
 }
 
 const SdlWindow = @This();

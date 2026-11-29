@@ -18,8 +18,11 @@ pub const de_options: de.Options = .{
     .application_name = "Desk Breaker",
     .application_version = "0.5.X-dev",
     .application_identifier = "com.silbinarywolf.deskbreaker",
+    // Prefer 'sdl_zig' as we can use 'wait_timeout' field
     .platform_type = .sdl_zig,
-    .window_constraint = .multiple_window,
+    // Save GPU usage as the app is usually minimized and doing nothing
+    .renderer_type = .prefer_software,
+    // .window_constraint = .prefer_x11,
     .imgui = .{
         .default_font_size = 29,
     },

@@ -39,7 +39,7 @@ pub const DisplayIndex = enum(u24) {
 
     pub fn toSdl(di: DisplayIndex) sdl.SDL_DisplayID {
         if (di == .primary) return sdl.SDL_GetPrimaryDisplay();
-        const display_index: u31 = @intFromEnum(di);
+        const display_index: u31 = @backingInt(di);
         var display_count: c_int = undefined;
         const display_list_or_err = sdl.SDL_GetDisplays(&display_count);
         if (display_list_or_err == null) return sdl.SDL_GetPrimaryDisplay();

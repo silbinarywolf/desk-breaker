@@ -33,9 +33,9 @@ const use_debug_allocator = !builtin.cpu.arch.isWasm() and switch (builtin.mode)
 
 var debug_allocator: heap.DebugAllocator(.{}) = .init;
 
-const use_custom_io = if (builtin.abi.isAndroid())
+const use_custom_io = if (builtin.target.abi.isAndroid())
     false
-else switch (builtin.os.tag) {
+else switch (builtin.target.os.tag) {
     .psp, .freestanding => true,
     .emscripten => false,
     else => false,

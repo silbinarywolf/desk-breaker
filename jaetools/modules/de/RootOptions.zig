@@ -8,9 +8,9 @@ application_name: [:0]const u8,
 application_version: [:0]const u8,
 /// ie. "com.example.mycoolapp2"
 application_identifier: [:0]const u8,
-window_constraint: WindowConstraint,
+window_constraint: WindowConstraint = .default,
 renderer_type: RendererType = .default,
-platform_type: PlatformType = .sdl_callback,
+platform_type: PlatformType = .default,
 imgui: ImGuiOptions = .{},
 
 pub const default: RootOptions = .{
@@ -19,23 +19,29 @@ pub const default: RootOptions = .{
 
 pub const RendererType = enum {
     default,
-    software,
+    prefer_software,
 };
 
 pub const PlatformType = enum {
+    /// Use C-main entrypoint
+    /// - Allows for esoteric platforms to 'just work', like Emscripten or PSP.
     sdl_callback,
+    /// Use regular Zig main() entrypoint
+    /// - Allows for 'wait_timeout' to be used for SDL_WaitEventTimeout power-saving behaviour
     sdl_zig,
 
-    // pub const default: PlatformType = .sdl_callback;
+    const default: PlatformType = .sdl_callback;
 };
 
 pub const WindowConstraint = enum(u1) {
-    /// For games and applications that only create 1 window for the lifetime
-    /// of the application
-    single_window,
-    /// For applications that need control over multiple window creation.
-    /// Force use of XWayland/X11 backend for Linux operating systems.
-    multiple_window,
+    /// Prefer X11 behaviour as Wayland sucks for various reasons:
+    /// - 2026-11-15: Default open window behaviour is underneath mouse on CachyOS/KDE, not primary monitor
+    /// - 2026-11-15: Scaling of windows is just janky, especially when used ImGui
+    prefer_x11,
+    /// Use the SDL3 default behaviour
+    sdl3_default,
+
+    const default: WindowConstraint = .prefer_x11;
 };
 
 pub const ImGuiOptions = struct {
