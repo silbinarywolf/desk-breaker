@@ -44,10 +44,7 @@ pub fn init(platform: *Platform, _: Allocator, _: Io, _: Options) !void {
                 break :set_preferred_video_driver;
             }
             switch (de_options.window_constraint) {
-                .sdl3_default => {
-                    // NOTE(jae): 2026-11-15
-                    // We do further setup after SDL_Init
-                },
+                .sdl3_default => {},
                 .prefer_x11 => {
                     // NOTE(jae): 2026-07-01
                     // Only force fallback to X11/Xwayland if there is no existing hint
@@ -66,7 +63,7 @@ pub fn init(platform: *Platform, _: Allocator, _: Io, _: Options) !void {
                                 if (!sdl.SDL_SetHint(sdl.SDL_HINT_VIDEO_DRIVER, "x11")) return error.SdlFailed;
                                 break;
                             },
-                            .unknown, .wayland => {},
+                            .other, .wayland => {},
                         }
                     }
                 },
@@ -110,7 +107,7 @@ pub fn init(platform: *Platform, _: Allocator, _: Io, _: Options) !void {
 
     const video_driver = try VideoDriver.fromSdl(sdl.SDL_GetCurrentVideoDriver());
     switch (video_driver) {
-        .unknown, .x11 => {},
+        .other, .x11 => {},
         .wayland => {
             // NOTE(jae): 2026-11-15
             // If using Wayland, use scaling workaround by default for now for better ImGui support
@@ -203,7 +200,7 @@ pub fn sdlGetError() [*c]const u8 {
 const VideoDriver = enum {
     /// Not explicitly handling behaviour for that driver,
     /// ie. "windows", "cocoa", "DIVE", "VMAN"
-    unknown,
+    other,
     x11,
     wayland,
 
@@ -217,7 +214,7 @@ const VideoDriver = enum {
         if (mem.eql(u8, video_driver_name, "wayland")) {
             return .wayland;
         }
-        return .unknown;
+        return .other;
     }
 };
 

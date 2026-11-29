@@ -12,7 +12,7 @@ This was built for those who have trouble with hyperfocusing and need something 
 
 ## Requirements
 
-* [Zig 0.15.2](https://ziglang.org/download/#release-0.15.2)
+* [Zig 0.17.1](https://ziglang.org/download/#release-0.17.1)
 
 ## How to download
 
