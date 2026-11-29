@@ -95,8 +95,9 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
     if (options.always_on_top) if (!sdl.SDL_SetBooleanProperty(props, sdl.SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, true)) return error.SdlFailed;
     if (options.mouse_grabbed) if (!sdl.SDL_SetBooleanProperty(props, sdl.SDL_PROP_WINDOW_CREATE_MOUSE_GRABBED_BOOLEAN, true)) return error.SdlFailed;
     if (!sdl.SDL_SetBooleanProperty(props, sdl.SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true)) return error.SdlFailed;
+
     // NOTE(jae): 2025-12-27
-    // Attempt to have the *audacity* on my own computer to get a
+    // Attempted to have the *audacity* on my own computer to get a
     // a window to pop up in the right-bottom corner of the screen with Linux/Wayland (and fail)
     // (Tried to use Wayland Popup Windows to do this)
     // if (options.parent) |parent| {
@@ -106,12 +107,25 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
     // }
 
     const display_id: DisplayId = if (options.display) |display_id| display_id else try getPrimaryDisplayId();
-    // const main_scale = sdl.SDL_GetDisplayContentScale(display_id);
-    // if (main_scale == 0.0) return error.SdlFailed;
-    // const pixel_density = sdl.SDL_GetWindowPixelDensity(window_id); // ie. MacOS Retina screens
-    // if (pixel_density == 0.0) return error.SdlFailed;
 
-    const window_size = try computeSizeFromDisplay(display_id, options.size);
+    // NOTE(jae): 2026-07-08
+    // Used to add pixel density to this value as well for MacOS retina support
+    // but it makes the window larger than expected/wanted.
+    const window_display_scale: f32 = display_scale: {
+        if (try isWaylandAndScaleToDisplayIsOff(null)) {
+            const display_mode = @as(?*const sdl.SDL_DisplayMode, sdl.SDL_GetDesktopDisplayMode(display_id.toSdl())) orelse return error.SdlFailed;
+            if (display_mode.pixel_density == 0.0) return error.SdlFailed;
+            break :display_scale display_mode.pixel_density;
+        }
+        const content_scale = sdl.SDL_GetDisplayContentScale(display_id.toSdl());
+        if (content_scale == 0.0) return error.SdlFailed;
+        break :display_scale content_scale;
+        // NOTE(jae): 2026-11-29
+        // Adding pixel_density to part of the computation breaks the logic for MacOS
+        // const display_mode = @as(?*const sdl.SDL_DisplayMode, sdl.SDL_GetDesktopDisplayMode(display_id.toSdl())) orelse return error.SdlFailed;
+        // if (display_mode.pixel_density == 0.0) return error.SdlFailed;
+    };
+    const window_size = try computeInitialWindowSizeFromOption(display_id, window_display_scale, options.size);
     if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, window_size.x)) return error.SdlFailed;
     if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, window_size.y)) return error.SdlFailed;
 
@@ -133,7 +147,7 @@ pub fn init(options: Options) InitWindowError!SdlWindow {
             // if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_X_NUMBER, window_position.x)) return error.SdlFailed;
             // if (!sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_Y_NUMBER, window_position.y)) return error.SdlFailed;
         },
-        .x11, .unknown => {
+        .x11, .other => {
             const display_pos_and_size = try computeDisplayBoundsFromSize(display_id, options.size);
             const window_position: Vector2i = posblk: {
                 switch (options.pos) {
@@ -233,20 +247,7 @@ fn computeDisplayBoundsFromSize(display_id: DisplayId, window_size_option: Size)
     };
 }
 
-fn computeSizeFromDisplay(display_id: DisplayId, window_size_option: Size) error{SdlFailed}!Vector2i {
-    // NOTE(jae): 2026-07-08
-    // Used to add pixel density to this value as well for MacOS retina support
-    // but it makes the window larger than expected/wanted.
-    const display_scale: f32 = blk: {
-        if (try isWaylandAndScaleToDisplayIsOff(null)) {
-            const display_mode = @as(?*const sdl.SDL_DisplayMode, sdl.SDL_GetDesktopDisplayMode(display_id.toSdl())) orelse return error.SdlFailed;
-            break :blk display_mode.pixel_density;
-        }
-        const content_scale = sdl.SDL_GetDisplayContentScale(display_id.toSdl());
-        if (content_scale == 0.0) return error.SdlFailed;
-        break :blk content_scale;
-    };
-
+fn computeInitialWindowSizeFromOption(display_id: DisplayId, display_scale: f32, window_size_option: Size) error{SdlFailed}!Vector2i {
     switch (window_size_option) {
         .maximized, .windowed_fullscreen => {
             const display_pos_and_size = try computeDisplayBoundsFromSize(display_id, window_size_option);
@@ -300,22 +301,30 @@ fn computeSizeFromDisplay(display_id: DisplayId, window_size_option: Size) error
 /// - SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1
 ///     - ...and that initialized as expected
 inline fn isWaylandAndScaleToDisplayIsOff(window: ?*const SdlWindow) error{SdlFailed}!bool {
-    if (AppMemory.global_instance.platform.video_driver != .wayland) {
-        return false;
-    }
-    const wayland_scale_to_display = sdl.SDL_GetHintBoolean(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, false);
-    if (wayland_scale_to_display) {
-        const display_id: DisplayId = if (window) |w| try w.getDisplayId() else try getPrimaryDisplayId();
-        // NOTE(jae): 2026-10-10
-        // SDL_GetDisplayContentScale() != 1 if wayland_scale_to_display is true and didn't fail when initializing.
-        // ie. Check if 'video->scale_to_display_enabled' stayed true 'sdl3/src/video/wayland/SDL_waylandvideo.c'
-        if (sdl.SDL_GetDisplayContentScale(display_id.toSdl()) != 1) {
-            // If enabled hinting *AND* it worked when initializing
-            return false;
-        }
-    }
-    // Default behaviour of Wayland if 'SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY' isn't set.
-    return true;
+    return switch (builtin.target.os.tag) {
+        .linux, .freebsd, .netbsd => {
+            if (AppMemory.global_instance.platform.video_driver != .wayland) {
+                return false;
+            }
+            const wayland_scale_to_display = sdl.SDL_GetHintBoolean(sdl.SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, false);
+            if (wayland_scale_to_display) {
+                const display_id: DisplayId = if (window) |w| try w.getDisplayId() else try getPrimaryDisplayId();
+                // NOTE(jae): 2026-10-10
+                // SDL_GetDisplayContentScale() != 1 if wayland_scale_to_display is true and didn't fail when initializing.
+                // ie. Check if 'video->scale_to_display_enabled' stayed true 'sdl3/src/video/wayland/SDL_waylandvideo.c'
+                if (sdl.SDL_GetDisplayContentScale(display_id.toSdl()) != 1) {
+                    // If enabled hinting *AND* it worked when initializing
+                    return false;
+                }
+            }
+            // Default behaviour of Wayland if 'SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY' isn't set.
+            return true;
+        },
+        // These operating systems definitely don't support it, so avoid the logic
+        .psp, .windows, .macos, .ios, .tvos, .wasi, .freestanding => return false,
+        // For now, only do Wayland check for known supporters of Wayland above
+        else => return false,
+    };
 }
 
 /// This is a combination of the window pixel density and the display content scale, and is the expected scale for displaying content in this window.
@@ -329,11 +338,12 @@ pub fn getDisplayScale(window: *const SdlWindow) error{SdlFailed}!f32 {
         // This is default Wayland behaviour
         return 1;
     }
-    // display_scale = pixel_density * content_scale;
-    // const scale = sdl.SDL_GetWindowDisplayScale(window.internal);
-    const scale = sdl.SDL_GetWindowPixelDensity(window.internal);
-    if (scale == 0.0) return error.SdlFailed;
-    return scale;
+    // NOTE(jae): 2026-11-29
+    // SDL_GetWindowDisplayScale = pixel_density (Wayland+Mac) * content_scale (Windows+X11);
+    // See: https://wiki.libsdl.org/SDL3/README-highdpi
+    const window_display_scale = sdl.SDL_GetWindowDisplayScale(window.internal);
+    if (window_display_scale == 0.0) return error.SdlFailed;
+    return window_display_scale;
 }
 
 /// Call SDL_GetDisplayForWindow

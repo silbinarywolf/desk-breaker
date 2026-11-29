@@ -359,7 +359,13 @@ activity_timer: Timer,
 // if you click snooze, a shorter timer will start
 snooze_activity_break_timer: ?Timer = null,
 
-is_user_active: bool = false,
+/// Default to user being 'always active' so if on an OS that has
+/// no idle or not detection, the timers/reminders just run.
+///
+/// - Windows = Check for mouse movement to detect if idle or not
+/// - Mac     = Call 'HIDIdleTime' to detect if idle or not
+/// - Linux   = Use Wayland Idle Notify to detect if idle or not
+is_user_active: bool = true,
 is_game_active: bool = false,
 
 process_list: ProcessList,
@@ -455,7 +461,6 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
         .icon_red = icon_red,
         .icon_flash_timer = Timer.start(),
         .window = null,
-        .has_tray_support = app.tray != null,
         .tray = null,
         .user_settings = user_settings,
         .activity_timer = Timer.start(),
@@ -474,16 +479,17 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
     try app.createOrFocusAppWindow();
 
     // setup tray
-    if (app.has_tray_support) {
-        app.tray = sdl.SDL_CreateTray(app.icon.surface, App.Name) orelse blk: {
-            const err = sdl.SDL_GetError();
-            if (err != null) {
-                log.err("unable to initialize SDL tray: {s}", .{err});
-                return error.SdlFailed;
-            }
-            break :blk null;
-        };
-    }
+    app.tray = sdl.SDL_CreateTray(app.icon.surface, App.Name) orelse create_tray: {
+        // NOTE(jae): 2026-11-29
+        // Looking at source code of SDL3, it only returns an error if an error
+        // actually occurred.
+        const err = sdl.SDL_GetError();
+        if (err != null) {
+            log.err("unable to initialize SDL tray: {s}", .{err});
+            return error.SdlFailed;
+        }
+        break :create_tray null;
+    };
 
     // initialize tray
     if (app.tray) |tray| {
