@@ -101,6 +101,7 @@ pub fn build(b: *std.Build) void {
 
     var windows = false;
     var linux = false;
+    var glibc: std.SemanticVersion = .{ .major = 0, .minor = 0, .patch = 0 };
     var linux_deps_values: ?LinuxDepsValues = null;
     const android = target.result.abi.isAndroid();
     var ios = false;
@@ -117,10 +118,18 @@ pub fn build(b: *std.Build) void {
         .linux => {
             if (!target.result.abi.isAndroid()) {
                 linux = true;
-                if (b.lazyImport(@This(), "sdl_linux_deps")) |build_zig| {
-                    linux_deps_values = LinuxDepsValues.fromBuildZig(b, build_zig);
-                }
+                const build_zig = @import("sdl_linux_deps");
+                linux_deps_values = LinuxDepsValues.fromBuildZig(b, build_zig);
+                // if (b.lazyImport(@This(), "sdl_linux_deps")) |build_zig| {
+                //     linux_deps_values = LinuxDepsValues.fromBuildZig(b, build_zig);
+                // }
                 musl = target.result.abi.isMusl();
+                if (!musl) {
+                    glibc = switch (target.result.os.versionRange()) {
+                        .linux => |version_range| version_range.glibc,
+                        else => unreachable,
+                    };
+                }
             }
         },
         .macos, .ios => {
@@ -336,8 +345,11 @@ pub fn build(b: *std.Build) void {
             .HAVE_GETPAGESIZE = linux or macos or emscripten or ios,
             .HAVE_ICONV = linux or emscripten or psp,
             .SDL_USE_LIBICONV = false,
+            .HAVE_PTHREAD_CONDATTR_SETCLOCK = linux or (emscripten and emscripten_pthreads),
             .HAVE_PTHREAD_SETNAME_NP = linux or macos or android or ios,
             .HAVE_PTHREAD_SET_NAME_NP = false,
+            .HAVE_SEM_CLOCKWAIT = (linux and !musl and glibc.order(.{ .major = 2, .minor = 29, .patch = 0 }) == .gt),
+            .HAVE_SEM_CLOCKWAIT_NP = false,
             .HAVE_SEM_TIMEDWAIT = linux or (emscripten and emscripten_pthreads),
             .HAVE_GETAUXVAL = linux,
             .HAVE_ELF_AUX_INFO = false,

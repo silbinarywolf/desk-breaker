@@ -7,6 +7,9 @@
             // .url = "git+https://github.com/freetype/freetype#VER-2-14-3",
             // .hash = "N-V-__8AAGJsqgDtM-7hGxs3GiSanZStnUfFiuHmioYRK3hN",
         },
+        .translate_c = .{
+            .path = "../translate_c",
+        },
     },
     .paths = .{
         "build.zig",

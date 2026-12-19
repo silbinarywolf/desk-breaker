@@ -3,18 +3,20 @@
 
 .{
     .name = .sdl,
-    .version = "0.5.1+3.4.18",
+    .version = "0.5.1+3.4.20",
     .fingerprint = 0xec638ccbfafe3248,
     .dependencies = .{
         .sdl3 = .{
             .path = "upstream/sdl3",
-            // .url = "git+https://github.com/libsdl-org/SDL#release-3.4.18",
-            // .hash = "N-V-__8AACpx-AKEJIUZ0-XrP9-96MpSaw17FJ7L6B7LmO42",
+            // .url = "git+https://github.com/libsdl-org/SDL#release-3.4.20",
+            // .hash = "N-V-__8AAAMH-QKXb9Ww2J0Gw8Cj2IR7xeUhBXp2kryRRL5n",
         },
         .sdl_linux_deps = .{
-            .url = "git+https://github.com/silbinarywolf/SDL_linux_deps.git#86b2445cce38b014efeebcb0f3752aff623602fc",
-            .hash = "sdl_linux_deps-0.0.0-SDL_lgR3hgAGRy-98ShWuT1PO5sRJRq1KX_kKeOOPnRj",
+            .path = "../sdl_linux_deps",
             .lazy = true,
+            // .url = "git+https://github.com/silbinarywolf/SDL_linux_deps.git#86b2445cce38b014efeebcb0f3752aff623602fc",
+            // .hash = "sdl_linux_deps-0.0.0-SDL_lgR3hgAGRy-98ShWuT1PO5sRJRq1KX_kKeOOPnRj",
+            // .lazy = true,
         },
     },
     .paths = .{

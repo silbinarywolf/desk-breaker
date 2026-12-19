@@ -1,5 +1,6 @@
+const std = @import("std");
 const builtin = @import("builtin");
-const Build = @import("std").Build;
+const Build = std.Build;
 const Module = Build.Module;
 const Dependency = Build.Dependency;
 const LazyPath = Build.LazyPath;
@@ -8,12 +9,22 @@ pub fn build(b: *Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    // NOTE(jae): 2026-12-12
+    // Might make external FFI library code use safe release builds by default
+    // until I need to debug them in the future, but reliable breakpointing of SDL3 code
+    // has been useful in a pinch.
+    // const optimize = switch (option_optimize) {
+    //     // Default to making library code use release safe
+    //     .debug => .safe,
+    //     else => option_optimize,
+    // };
+
     const enable_imgui_node_editor = b.option(bool, "enable_imgui_node_editor", "see 'imgui' package") orelse false;
     const enable_imgui_color_text_edit = b.option(bool, "enable_imgui_color_text_edit", "see 'imgui' package") orelse false;
 
     // Add DE (D0gEngine)
     const de_mod = b.addModule("de", .{
-        .root_source_file = b.path("modules/de/de.zig"),
+        .root_source_file = b.path("src/de/de.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -40,7 +51,7 @@ pub fn build(b: *Build) !void {
     var library_path: ?LazyPath = null;
     // NOTE(jae): 2026-06-30
     // Avoid downloading MacOS SDK lazily on MacOS and Windows
-    if (comptime builtin.os.tag != .macos and builtin.os.tag != .windows) {
+    if (comptime builtin.target.os.tag != .macos and builtin.target.os.tag != .windows) {
         if (!target.query.isNative()) {
             if (target.result.os.tag == .macos or target.result.os.tag == .ios) {
                 if (b.graph.host.result.os.tag == .windows) {

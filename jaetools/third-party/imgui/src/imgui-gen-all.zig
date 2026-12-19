@@ -1,6 +1,7 @@
 const __root = @This();
-pub const __builtin = @import("std").zig.c_translation.builtins;
-pub const __helpers = @import("std").zig.c_translation.helpers;
+pub const __builtin = @import("c_builtins");
+pub const __helpers = @import("helpers");
+
 pub const ptrdiff_t = c_long;
 pub const wchar_t = c_int;
 pub const max_align_t = extern struct {
@@ -99,7 +100,8 @@ pub const struct__G_fpos64_t = extern struct {
     __state: __mbstate_t = @import("std").mem.zeroes(__mbstate_t),
 };
 pub const __fpos64_t = struct__G_fpos64_t;
-pub const struct__IO_marker = opaque {}; // /usr/include/bits/types/struct_FILE.h:75:7: warning: struct demoted to opaque type - has bitfield
+pub const struct__IO_marker = opaque {};
+// /usr/include/bits/types/struct_FILE.h:75:7: warning: struct demoted to opaque type - has bitfield
 pub const struct__IO_FILE = opaque {
     pub const fclose = __root.fclose;
     pub const fflush = __root.fflush;
@@ -444,6 +446,7 @@ pub const struct_ImVec2_c = extern struct {
     pub const ax_NodeEditor_Group = __root.ax_NodeEditor_Group;
     pub const ax_NodeEditor_ScreenToCanvas = __root.ax_NodeEditor_ScreenToCanvas;
     pub const ax_NodeEditor_CanvasToScreen = __root.ax_NodeEditor_CanvasToScreen;
+    pub const ax_Widgets_Icon = __root.ax_Widgets_Icon;
     pub const destroy = __root.ImVec2_destroy;
     pub const Vec2 = __root.igSetWindowPos_Vec2;
     pub const Nil = __root.igIsRectVisible_Nil;
@@ -457,6 +460,7 @@ pub const struct_ImVec2_c = extern struct {
     pub const Group = __root.ax_NodeEditor_Group;
     pub const ScreenToCanvas = __root.ax_NodeEditor_ScreenToCanvas;
     pub const CanvasToScreen = __root.ax_NodeEditor_CanvasToScreen;
+    pub const Icon = __root.ax_Widgets_Icon;
 };
 pub const ImVec2_c = struct_ImVec2_c;
 pub const ImU32 = c_uint;
@@ -492,7 +496,8 @@ pub const struct_ImVector_ImU16 = extern struct {
     Capacity: c_int = 0,
     Data: [*c]ImU16 = null,
 };
-pub const ImVector_ImU16 = struct_ImVector_ImU16; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1596:18: warning: struct demoted to opaque type - has bitfield
+pub const ImVector_ImU16 = struct_ImVector_ImU16;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1596:18: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImFontGlyph = opaque {
     pub const ImFontGlyph_destroy = __root.ImFontGlyph_destroy;
     pub const destroy = __root.ImFontGlyph_destroy;
@@ -503,7 +508,8 @@ pub const struct_ImVector_ImFontGlyph = extern struct {
     Capacity: c_int = 0,
     Data: ?*ImFontGlyph = null,
 };
-pub const ImVector_ImFontGlyph = struct_ImVector_ImFontGlyph; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1679:18: warning: struct demoted to opaque type - has bitfield
+pub const ImVector_ImFontGlyph = struct_ImVector_ImFontGlyph;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1679:18: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImFontBaked = opaque {
     pub const ImFontBaked_destroy = __root.ImFontBaked_destroy;
     pub const ImFontBaked_ClearOutputData = __root.ImFontBaked_ClearOutputData;
@@ -708,7 +714,8 @@ pub const struct_ImVector_stbrp_node_im = extern struct {
     Capacity: c_int = 0,
     Data: ?*stbrp_node_im = null,
 };
-pub const ImVector_stbrp_node_im = struct_ImVector_stbrp_node_im; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3875:9: warning: struct demoted to opaque type - has bitfield
+pub const ImVector_stbrp_node_im = struct_ImVector_stbrp_node_im;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3875:9: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImFontAtlasRectEntry = opaque {};
 pub const ImFontAtlasRectEntry = struct_ImFontAtlasRectEntry;
 pub const struct_ImVector_ImFontAtlasRectEntry = extern struct {
@@ -1048,12 +1055,12 @@ pub const struct_ImVector_ImGuiViewportPtr = extern struct {
 };
 pub const ImVector_ImGuiViewportPtr = struct_ImVector_ImGuiViewportPtr;
 pub const struct_ImGuiPlatformIO = extern struct {
-    Platform_GetClipboardTextFn: ?*const fn (ctx: [*c]ImGuiContext) callconv(.c) [*c]const u8 = null,
-    Platform_SetClipboardTextFn: ?*const fn (ctx: [*c]ImGuiContext, text: [*c]const u8) callconv(.c) void = null,
+    Platform_GetClipboardTextFn: ?*const fn (ctx: ?*ImGuiContext) callconv(.c) [*c]const u8 = null,
+    Platform_SetClipboardTextFn: ?*const fn (ctx: ?*ImGuiContext, text: [*c]const u8) callconv(.c) void = null,
     Platform_ClipboardUserData: ?*anyopaque = null,
-    Platform_OpenInShellFn: ?*const fn (ctx: [*c]ImGuiContext, path: [*c]const u8) callconv(.c) bool = null,
+    Platform_OpenInShellFn: ?*const fn (ctx: ?*ImGuiContext, path: [*c]const u8) callconv(.c) bool = null,
     Platform_OpenInShellUserData: ?*anyopaque = null,
-    Platform_SetImeDataFn: ?*const fn (ctx: [*c]ImGuiContext, viewport: [*c]ImGuiViewport, data: [*c]ImGuiPlatformImeData) callconv(.c) void = null,
+    Platform_SetImeDataFn: ?*const fn (ctx: ?*ImGuiContext, viewport: [*c]ImGuiViewport, data: [*c]ImGuiPlatformImeData) callconv(.c) void = null,
     Platform_ImeUserData: ?*anyopaque = null,
     Platform_LocaleDecimalPoint: ImWchar = 0,
     Platform_SessionDate: c_int = 0,
@@ -1333,7 +1340,8 @@ pub const struct_ImGuiViewportP = extern struct {
     pub const GetWorkRect = __root.ImGuiViewportP_GetWorkRect;
     pub const GetBuildWorkRect = __root.ImGuiViewportP_GetBuildWorkRect;
 };
-pub const ImGuiViewportP = struct_ImGuiViewportP; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3473:29: warning: struct demoted to opaque type - has bitfield
+pub const ImGuiViewportP = struct_ImGuiViewportP;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3473:29: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiWindow = opaque {
     pub const ImGuiWindow_destroy = __root.ImGuiWindow_destroy;
     pub const ImGuiWindow_GetID_Str = __root.ImGuiWindow_GetID_Str;
@@ -1856,7 +1864,7 @@ pub const struct_ImGuiListClipper = extern struct {
     Flags: ImGuiListClipperFlags = 0,
     StartPosY: f64 = 0,
     StartSeekOffsetY: f64 = 0,
-    Ctx: [*c]ImGuiContext = null,
+    Ctx: ?*ImGuiContext = null,
     TempData: ?*anyopaque = null,
     pub const ImGuiListClipper_destroy = __root.ImGuiListClipper_destroy;
     pub const ImGuiListClipper_Begin = __root.ImGuiListClipper_Begin;
@@ -1921,14 +1929,16 @@ pub const struct_ImVector_ImGuiTableHeaderData = extern struct {
 };
 pub const ImVector_ImGuiTableHeaderData = struct_ImVector_ImGuiTableHeaderData;
 pub const ImGuiTableColumnFlags = c_int;
-pub const ImGuiTableDrawChannelIdx = ImU16; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3635:10: warning: struct demoted to opaque type - has bitfield
+pub const ImGuiTableDrawChannelIdx = ImU16;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3635:10: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiTableColumn = opaque {
     pub const ImGuiTableColumn_destroy = __root.ImGuiTableColumn_destroy;
     pub const igTableGetColumnNextSortDirection = __root.igTableGetColumnNextSortDirection;
     pub const igTableLoadSettingsForColumn = __root.igTableLoadSettingsForColumn;
     pub const destroy = __root.ImGuiTableColumn_destroy;
 };
-pub const ImGuiTableColumn = struct_ImGuiTableColumn; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3658:22: warning: struct demoted to opaque type - has opaque field
+pub const ImGuiTableColumn = struct_ImGuiTableColumn;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3658:22: warning: struct demoted to opaque type - has opaque field
 pub const struct_ImGuiTableReconcileColumnData = opaque {};
 pub const ImGuiTableReconcileColumnData = struct_ImGuiTableReconcileColumnData;
 pub const struct_ImVector_ImGuiTableReconcileColumnData = extern struct {
@@ -2007,7 +2017,8 @@ pub const struct_ImSpan_ImGuiTableCellData = extern struct {
     DataEnd: [*c]ImGuiTableCellData = null,
 };
 pub const ImSpan_ImGuiTableCellData = struct_ImSpan_ImGuiTableCellData;
-pub const ImBitArrayPtr = [*c]ImU32; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3718:24: warning: struct demoted to opaque type - has bitfield
+pub const ImBitArrayPtr = [*c]ImU32;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3718:24: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiTable = opaque {
     pub const ImGuiTable_destroy = __root.ImGuiTable_destroy;
     pub const igTableBeginInitMemory = __root.igTableBeginInitMemory;
@@ -2234,12 +2245,14 @@ pub const struct_ImVector_ImGuiShrinkWidthItem = extern struct {
     Capacity: c_int = 0,
     Data: [*c]ImGuiShrinkWidthItem = null,
 };
-pub const ImVector_ImGuiShrinkWidthItem = struct_ImVector_ImGuiShrinkWidthItem; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:2631:19: warning: struct demoted to opaque type - has bitfield
+pub const ImVector_ImGuiShrinkWidthItem = struct_ImVector_ImGuiShrinkWidthItem;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:2631:19: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiBoxSelectState = opaque {
     pub const ImGuiBoxSelectState_destroy = __root.ImGuiBoxSelectState_destroy;
     pub const destroy = __root.ImGuiBoxSelectState_destroy;
 };
-pub const ImGuiBoxSelectState = struct_ImGuiBoxSelectState; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3245:25: warning: struct demoted to opaque type - has opaque field
+pub const ImGuiBoxSelectState = struct_ImGuiBoxSelectState;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3245:25: warning: struct demoted to opaque type - has opaque field
 pub const struct_ImGuiContext = opaque {
     pub const igDestroyContext = __root.igDestroyContext;
     pub const igSetCurrentContext = __root.igSetCurrentContext;
@@ -2889,7 +2902,8 @@ pub const struct_ImGuiTextIndex = extern struct {
     pub const get_line_end = __root.ImGuiTextIndex_get_line_end;
     pub const append = __root.ImGuiTextIndex_append;
 };
-pub const ImGuiTextIndex = struct_ImGuiTextIndex; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1938:11: warning: struct demoted to opaque type - has bitfield
+pub const ImGuiTextIndex = struct_ImGuiTextIndex;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1938:11: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiPackedDate = opaque {
     pub const ImGuiPackedDate_destroy = __root.ImGuiPackedDate_destroy;
     pub const ImGuiPackedDate_IsValid = __root.ImGuiPackedDate_IsValid;
@@ -2917,7 +2931,7 @@ pub const struct_ImFontAtlasPostProcessData = extern struct {
 };
 pub const ImFontAtlasPostProcessData = struct_ImFontAtlasPostProcessData;
 pub const ImGuiContextHook = struct_ImGuiContextHook;
-pub const ImGuiContextHookCallback = ?*const fn (ctx: ?*ImGuiContext, hook: [*c]ImGuiContextHook) callconv(.c) void;
+pub const ImGuiContextHookCallback = ?*const fn (ctx: ?*ImGuiContext, hook: ?*ImGuiContextHook) callconv(.c) void;
 pub const struct_ImGuiContextHook = extern struct {
     HookId: ImGuiID = 0,
     Type: ImGuiContextHookType = @import("std").mem.zeroes(ImGuiContextHookType),
@@ -2959,7 +2973,8 @@ pub const struct_ImGuiDockContext = extern struct {
     pub const destroy = __root.ImGuiDockContext_destroy;
 };
 pub const ImGuiDockContext = struct_ImGuiDockContext;
-pub const ImGuiDockNode = struct_ImGuiDockNode; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:2735:10: warning: struct demoted to opaque type - has bitfield
+pub const ImGuiDockNode = struct_ImGuiDockNode;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:2735:10: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiDockNode = opaque {
     pub const ImGuiDockNode_destroy = __root.ImGuiDockNode_destroy;
     pub const ImGuiDockNode_IsRootNode = __root.ImGuiDockNode_IsRootNode;
@@ -3237,7 +3252,8 @@ pub const struct_ImGuiSettingsHandler = extern struct {
     pub const ImGuiSettingsHandler_destroy = __root.ImGuiSettingsHandler_destroy;
     pub const igAddSettingsHandler = __root.igAddSettingsHandler;
     pub const destroy = __root.ImGuiSettingsHandler_destroy;
-}; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1976:11: warning: struct demoted to opaque type - has bitfield
+};
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:1976:11: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiStyleVarInfo = opaque {
     pub const ImGuiStyleVarInfo_GetVarPtr = __root.ImGuiStyleVarInfo_GetVarPtr;
     pub const GetVarPtr = __root.ImGuiStyleVarInfo_GetVarPtr;
@@ -3253,7 +3269,8 @@ pub const struct_ImGuiTableInstanceData = extern struct {
     pub const ImGuiTableInstanceData_destroy = __root.ImGuiTableInstanceData_destroy;
     pub const destroy = __root.ImGuiTableInstanceData_destroy;
 };
-pub const ImGuiTableInstanceData = struct_ImGuiTableInstanceData; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3857:21: warning: struct demoted to opaque type - has opaque field
+pub const ImGuiTableInstanceData = struct_ImGuiTableInstanceData;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3857:21: warning: struct demoted to opaque type - has opaque field
 pub const struct_ImGuiTableSettings = opaque {
     pub const ImGuiTableSettings_destroy = __root.ImGuiTableSettings_destroy;
     pub const ImGuiTableSettings_GetColumnSettings = __root.ImGuiTableSettings_GetColumnSettings;
@@ -3348,7 +3365,8 @@ pub const struct_ImVec2ih = extern struct {
     pub const ImVec2ih_destroy = __root.ImVec2ih_destroy;
     pub const destroy = __root.ImVec2ih_destroy;
 };
-pub const ImVec2ih = struct_ImVec2ih; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:2814:21: warning: struct demoted to opaque type - has opaque field
+pub const ImVec2ih = struct_ImVec2ih;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:2814:21: warning: struct demoted to opaque type - has opaque field
 pub const struct_ImGuiWindowSettings = opaque {
     pub const ImGuiWindowSettings_destroy = __root.ImGuiWindowSettings_destroy;
     pub const ImGuiWindowSettings_GetName = __root.ImGuiWindowSettings_GetName;
@@ -4653,7 +4671,7 @@ pub const ImChunkStream_ImGuiTableSettings = struct_ImChunkStream_ImGuiTableSett
 pub const struct_ImVector_ImGuiContextHook = extern struct {
     Size: c_int = 0,
     Capacity: c_int = 0,
-    Data: [*c]ImGuiContextHook = null,
+    Data: ?*ImGuiContextHook = null,
 };
 pub const ImVector_ImGuiContextHook = struct_ImVector_ImGuiContextHook;
 pub const struct_ImVector_ImGuiOldColumns = extern struct {
@@ -4683,7 +4701,8 @@ pub const struct_ImVector_ImGuiTableColumnSortSpecs = extern struct {
     Capacity: c_int = 0,
     Data: [*c]ImGuiTableColumnSortSpecs = null,
 };
-pub const ImVector_ImGuiTableColumnSortSpecs = struct_ImVector_ImGuiTableColumnSortSpecs; // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3845:10: warning: struct demoted to opaque type - has bitfield
+pub const ImVector_ImGuiTableColumnSortSpecs = struct_ImVector_ImGuiTableColumnSortSpecs;
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:3845:10: warning: struct demoted to opaque type - has bitfield
 pub const struct_ImGuiTableColumnSettings = opaque {
     pub const ImGuiTableColumnSettings_destroy = __root.ImGuiTableColumnSettings_destroy;
     pub const destroy = __root.ImGuiTableColumnSettings_destroy;
@@ -5718,8 +5737,8 @@ pub extern fn ImGuiDebugItemPathQuery_ImGuiDebugItemPathQuery() [*c]ImGuiDebugIt
 pub extern fn ImGuiDebugItemPathQuery_destroy(self: [*c]ImGuiDebugItemPathQuery) void;
 pub extern fn ImGuiIDStackTool_ImGuiIDStackTool() [*c]ImGuiIDStackTool;
 pub extern fn ImGuiIDStackTool_destroy(self: [*c]ImGuiIDStackTool) void;
-pub extern fn ImGuiContextHook_ImGuiContextHook() [*c]ImGuiContextHook;
-pub extern fn ImGuiContextHook_destroy(self: [*c]ImGuiContextHook) void;
+pub extern fn ImGuiContextHook_ImGuiContextHook() ?*ImGuiContextHook;
+pub extern fn ImGuiContextHook_destroy(self: ?*ImGuiContextHook) void;
 pub extern fn ImGuiContext_ImGuiContext(shared_font_atlas: [*c]ImFontAtlas) ?*ImGuiContext;
 pub extern fn ImGuiContext_destroy(self: ?*ImGuiContext) void;
 pub extern fn ImGuiWindow_ImGuiWindow(context: ?*ImGuiContext, name: [*c]const u8) ?*ImGuiWindow;
@@ -6673,6 +6692,14 @@ pub extern fn ax_NodeEditor_LinkId(val: usize) LinkId_c;
 pub extern fn ax_NodeEditor_NodeId_value(self: NodeId_c) usize;
 pub extern fn ax_NodeEditor_PinId_value(self: PinId_c) usize;
 pub extern fn ax_NodeEditor_LinkId_value(self: LinkId_c) usize;
+pub const IconType_Flow: c_int = 0;
+pub const IconType_Circle: c_int = 1;
+pub const IconType_Square: c_int = 2;
+pub const IconType_Grid: c_int = 3;
+pub const IconType_RoundSquare: c_int = 4;
+pub const IconType_Diamond: c_int = 5;
+pub const IconType = c_uint;
+pub extern fn ax_Widgets_Icon(size: ImVec2_c, @"type": IconType, filled: bool, color: ImVec4_c, innerColor: ImVec4_c) void;
 pub const struct_DocPos_c = extern struct {
     line: usize = 0,
     index: usize = 0,
@@ -7615,7 +7642,7 @@ pub extern fn ImGui_ImplSDLRenderer3_CreateDeviceObjects(...) bool;
 pub extern fn ImGui_ImplSDLRenderer3_DestroyDeviceObjects(...) void;
 pub extern fn ImGui_ImplSDLRenderer3_UpdateTexture(tex: [*c]struct_ImTextureData) void;
 
-pub const __VERSION__ = "Aro aro-zig";
+pub const __VERSION__ = "Aro 0.0.0";
 pub const __Aro__ = "";
 pub const __STDC__ = @as(c_int, 1);
 pub const __STDC_HOSTED__ = @as(c_int, 1);
@@ -7632,11 +7659,30 @@ pub const __ARO_EMULATE_NO__ = @as(c_int, 0);
 pub const __ARO_EMULATE_CLANG__ = @as(c_int, 1);
 pub const __ARO_EMULATE_GCC__ = @as(c_int, 2);
 pub const __ARO_EMULATE_MSVC__ = @as(c_int, 3);
-pub const __ARO_EMULATE__ = __ARO_EMULATE_GCC__;
+pub const __ARO_EMULATE__ = __ARO_EMULATE_NO__;
 pub inline fn __building_module(x: anytype) @TypeOf(@as(c_int, 0)) {
     _ = &x;
     return @as(c_int, 0);
 }
+pub const TARGET_OS_WIN32 = @as(c_int, 0);
+pub const TARGET_OS_WINDOWS = @as(c_int, 0);
+pub const TARGET_OS_LINUX = @as(c_int, 1);
+pub const TARGET_OS_UNIX = @as(c_int, 0);
+pub const TARGET_OS_MAC = @as(c_int, 0);
+pub const TARGET_OS_OSX = @as(c_int, 0);
+pub const TARGET_OS_IPHONE = @as(c_int, 0);
+pub const TARGET_OS_IOS = @as(c_int, 0);
+pub const TARGET_OS_TV = @as(c_int, 0);
+pub const TARGET_OS_WATCH = @as(c_int, 0);
+pub const TARGET_OS_VISION = @as(c_int, 0);
+pub const TARGET_OS_DRIVERKIT = @as(c_int, 0);
+pub const TARGET_OS_MACCATALYST = @as(c_int, 0);
+pub const TARGET_OS_SIMULATOR = @as(c_int, 0);
+pub const TARGET_OS_EMBEDDED = @as(c_int, 0);
+pub const TARGET_OS_NANO = @as(c_int, 0);
+pub const TARGET_IPHONE_SIMULATOR = @as(c_int, 0);
+pub const TARGET_OS_UIKITFORMAC = @as(c_int, 0);
+pub const TARGET_OS_UEFI = @as(c_int, 0);
 pub const linux = @as(c_int, 1);
 pub const __linux = @as(c_int, 1);
 pub const __linux__ = @as(c_int, 1);
@@ -7650,8 +7696,10 @@ pub const __x86_64__ = @as(c_int, 1);
 pub const __x86_64 = @as(c_int, 1);
 pub const __SEG_GS = @as(c_int, 1);
 pub const __SEG_FS = @as(c_int, 1);
-pub const __seg_gs = @compileError("unable to translate macro: undefined identifier `address_space`"); // <builtin>:33:9
-pub const __seg_fs = @compileError("unable to translate macro: undefined identifier `address_space`"); // <builtin>:34:9
+pub const __seg_gs = @compileError("unable to translate macro: undefined identifier `address_space`");
+// <builtin>:52:9
+pub const __seg_fs = @compileError("unable to translate macro: undefined identifier `address_space`");
+// <builtin>:53:9
 pub const __LAHF_SAHF__ = @as(c_int, 1);
 pub const __AES__ = @as(c_int, 1);
 pub const __VAES__ = @as(c_int, 1);
@@ -7672,7 +7720,6 @@ pub const __SSE4A__ = @as(c_int, 1);
 pub const __FMA__ = @as(c_int, 1);
 pub const __F16C__ = @as(c_int, 1);
 pub const __GFNI__ = @as(c_int, 1);
-pub const __EVEX512__ = @as(c_int, 1);
 pub const __AVX512CD__ = @as(c_int, 1);
 pub const __AVX512VPOPCNTDQ__ = @as(c_int, 1);
 pub const __AVX512VNNI__ = @as(c_int, 1);
@@ -7697,6 +7744,7 @@ pub const __CLFLUSHOPT__ = @as(c_int, 1);
 pub const __CLWB__ = @as(c_int, 1);
 pub const __WBNOINVD__ = @as(c_int, 1);
 pub const __SHSTK__ = @as(c_int, 1);
+pub const __PREFETCHI__ = @as(c_int, 1);
 pub const __CLZERO__ = @as(c_int, 1);
 pub const __RDPID__ = @as(c_int, 1);
 pub const __RDPRU__ = @as(c_int, 1);
@@ -7792,10 +7840,12 @@ pub const __SIZEOF_INT128__ = @as(c_int, 16);
 pub const __INTPTR_TYPE__ = c_long;
 pub const __UINTPTR_TYPE__ = c_ulong;
 pub const __INTMAX_TYPE__ = c_long;
-pub const __INTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`"); // <builtin>:176:9
+pub const __INTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`");
+// <builtin>:195:9
 pub const __INTMAX_C = __helpers.L_SUFFIX;
 pub const __UINTMAX_TYPE__ = c_ulong;
-pub const __UINTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`"); // <builtin>:179:9
+pub const __UINTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`");
+// <builtin>:198:9
 pub const __UINTMAX_C = __helpers.UL_SUFFIX;
 pub const __PTRDIFF_TYPE__ = c_long;
 pub const __SIZE_TYPE__ = c_ulong;
@@ -7830,7 +7880,8 @@ pub inline fn __INT32_C(c: anytype) @TypeOf(c) {
 pub const __INT64_TYPE__ = c_long;
 pub const __INT64_FMTd__ = "ld";
 pub const __INT64_FMTi__ = "li";
-pub const __INT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`"); // <builtin>:205:9
+pub const __INT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`");
+// <builtin>:224:9
 pub const __UINT8_TYPE__ = u8;
 pub const __UINT8_FMTo__ = "hho";
 pub const __UINT8_FMTu__ = "hhu";
@@ -7860,7 +7911,8 @@ pub const __UINT32_FMTo__ = "o";
 pub const __UINT32_FMTu__ = "u";
 pub const __UINT32_FMTx__ = "x";
 pub const __UINT32_FMTX__ = "X";
-pub const __UINT32_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `U`"); // <builtin>:230:9
+pub const __UINT32_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `U`");
+// <builtin>:249:9
 pub const __UINT32_C = __helpers.U_SUFFIX;
 pub const __UINT32_MAX__ = __helpers.promoteIntLiteral(c_uint, 4294967295, .decimal);
 pub const __INT32_MAX__ = __helpers.promoteIntLiteral(c_int, 2147483647, .decimal);
@@ -7869,7 +7921,8 @@ pub const __UINT64_FMTo__ = "lo";
 pub const __UINT64_FMTu__ = "lu";
 pub const __UINT64_FMTx__ = "lx";
 pub const __UINT64_FMTX__ = "lX";
-pub const __UINT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`"); // <builtin>:239:9
+pub const __UINT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`");
+// <builtin>:258:9
 pub const __UINT64_MAX__ = __helpers.promoteIntLiteral(c_ulong, 18446744073709551615, .decimal);
 pub const __INT64_MAX__ = __helpers.promoteIntLiteral(c_long, 9223372036854775807, .decimal);
 pub const __INT_LEAST8_TYPE__ = i8;
@@ -8019,9 +8072,6 @@ pub const __LDBL_MIN__ = @as(c_longdouble, 3.36210314311209350626e-4932);
 pub const __FLT_EVAL_METHOD__ = @as(c_int, 0);
 pub const __FLT_RADIX__ = @as(c_int, 2);
 pub const __DECIMAL_DIG__ = __LDBL_DECIMAL_DIG__;
-pub const __pic__ = @as(c_int, 2);
-pub const __PIC__ = @as(c_int, 2);
-pub const __GLIBC_MINOR__ = @as(c_int, 44);
 pub const IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS = @as(c_int, 1);
 pub const IMGUI_DISABLE_FILE_FUNCTIONS = @as(c_int, 1);
 pub const IMGUI_ENABLE_FREETYPE = @as(c_int, 1);
@@ -8029,6 +8079,7 @@ pub const IMGUI_DISABLE_STB_TRUETYPE_IMPLEMENTATION = @as(c_int, 1);
 pub const ZIG_IMGUI_BACKEND_SDL3 = @as(c_int, 1);
 pub const ZIG_HAS_IMGUI_NODE_EDITOR = @as(c_int, 1);
 pub const ZIG_HAS_IMGUI_COLOR_TEXT_EDIT = @as(c_int, 1);
+pub const __GLIBC_MINOR__ = @as(c_int, 44);
 pub const CIMGUI_DEFINE_ENUMS_AND_STRUCTS = @as(c_int, 1);
 pub const CIMGUI_INCLUDED = "";
 pub const _STDIO_H = @as(c_int, 1);
@@ -8044,7 +8095,8 @@ pub inline fn __glibc_clang_prereq(maj: anytype, min: anytype) @TypeOf(@as(c_int
     _ = &min;
     return @as(c_int, 0);
 }
-pub const __GLIBC_USE = @compileError("unable to translate macro: undefined identifier `__GLIBC_USE_`"); // /usr/include/features.h:197:9
+pub const __GLIBC_USE = @compileError("unable to translate macro: undefined identifier `__GLIBC_USE_`");
+// /usr/include/features.h:197:9
 pub const _DEFAULT_SOURCE = @as(c_int, 1);
 pub const __GLIBC_USE_ISOC2Y = @as(c_int, 0);
 pub const __GLIBC_USE_ISOC23 = @as(c_int, 0);
@@ -8087,19 +8139,28 @@ pub inline fn __GLIBC_PREREQ(maj: anytype, min: anytype) @TypeOf(((__GLIBC__ << 
     return ((__GLIBC__ << @as(c_int, 16)) + __GLIBC_MINOR__) >= ((maj << @as(c_int, 16)) + min);
 }
 pub const _SYS_CDEFS_H = @as(c_int, 1);
-pub const __glibc_has_attribute = @compileError("unable to translate macro: undefined identifier `__has_attribute`"); // /usr/include/sys/cdefs.h:45:10
+pub const __glibc_has_attribute = @compileError("unable to translate macro: undefined identifier `__has_attribute`");
+// /usr/include/sys/cdefs.h:45:10
 pub inline fn __glibc_has_builtin(name: anytype) @TypeOf(__builtin.has_builtin(name)) {
     _ = &name;
     return __builtin.has_builtin(name);
 }
-pub const __glibc_has_extension = @compileError("unable to translate macro: undefined identifier `__has_extension`"); // /usr/include/sys/cdefs.h:55:10
-pub const __LEAF = @compileError("unable to translate macro: undefined identifier `__leaf__`"); // /usr/include/sys/cdefs.h:65:11
-pub const __LEAF_ATTR = @compileError("unable to translate macro: undefined identifier `__leaf__`"); // /usr/include/sys/cdefs.h:66:11
-pub const __THROW = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:79:11
-pub const __THROWNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:80:11
-pub const __NTH = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:81:11
-pub const __NTHNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:82:11
-pub const __COLD = @compileError("unable to translate macro: undefined identifier `__cold__`"); // /usr/include/sys/cdefs.h:102:11
+pub const __glibc_has_extension = @compileError("unable to translate macro: undefined identifier `__has_extension`");
+// /usr/include/sys/cdefs.h:55:10
+pub const __LEAF = @compileError("unable to translate macro: undefined identifier `__leaf__`");
+// /usr/include/sys/cdefs.h:65:11
+pub const __LEAF_ATTR = @compileError("unable to translate macro: undefined identifier `__leaf__`");
+// /usr/include/sys/cdefs.h:66:11
+pub const __THROW = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/sys/cdefs.h:79:11
+pub const __THROWNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/sys/cdefs.h:80:11
+pub const __NTH = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/sys/cdefs.h:81:11
+pub const __NTHNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/sys/cdefs.h:82:11
+pub const __COLD = @compileError("unable to translate macro: undefined identifier `__cold__`");
+// /usr/include/sys/cdefs.h:102:11
 pub inline fn __P(args: anytype) @TypeOf(args) {
     _ = &args;
     return args;
@@ -8108,8 +8169,10 @@ pub inline fn __PMT(args: anytype) @TypeOf(args) {
     _ = &args;
     return args;
 }
-pub const __CONCAT = @compileError("unable to translate C expr: unexpected token '##'"); // /usr/include/sys/cdefs.h:131:9
-pub const __STRING = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:132:9
+pub const __CONCAT = @compileError("unable to translate C expr: unexpected token '##'");
+// /usr/include/sys/cdefs.h:131:9
+pub const __STRING = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/sys/cdefs.h:132:9
 pub const __ptr_t = ?*anyopaque;
 pub const __BEGIN_DECLS = "";
 pub const __END_DECLS = "";
@@ -8130,14 +8193,21 @@ pub inline fn __glibc_objsize(__o: anytype) @TypeOf(__bos(__o)) {
     _ = &__o;
     return __bos(__o);
 }
-pub const __warnattr = @compileError("unable to translate macro: undefined identifier `__warning__`"); // /usr/include/sys/cdefs.h:366:10
-pub const __errordecl = @compileError("unable to translate macro: undefined identifier `__error__`"); // /usr/include/sys/cdefs.h:367:10
-pub const __flexarr = @compileError("unable to translate C expr: unexpected token '['"); // /usr/include/sys/cdefs.h:379:10
+pub const __warnattr = @compileError("unable to translate macro: undefined identifier `__warning__`");
+// /usr/include/sys/cdefs.h:366:10
+pub const __errordecl = @compileError("unable to translate macro: undefined identifier `__error__`");
+// /usr/include/sys/cdefs.h:367:10
+pub const __flexarr = @compileError("unable to translate C expr: unexpected token '['");
+// /usr/include/sys/cdefs.h:379:10
 pub const __glibc_c99_flexarr_available = @as(c_int, 1);
-pub const __REDIRECT = @compileError("unable to translate C expr: unexpected token '__asm__'"); // /usr/include/sys/cdefs.h:410:10
-pub const __REDIRECT_NTH = @compileError("unable to translate C expr: unexpected token '__asm__'"); // /usr/include/sys/cdefs.h:417:11
-pub const __REDIRECT_NTHNL = @compileError("unable to translate C expr: unexpected token '__asm__'"); // /usr/include/sys/cdefs.h:419:11
-pub const __ASMNAME = @compileError("unable to translate macro: undefined identifier `__USER_LABEL_PREFIX__`"); // /usr/include/sys/cdefs.h:422:10
+pub const __REDIRECT = @compileError("unable to translate C expr: unexpected token '__asm__'");
+// /usr/include/sys/cdefs.h:410:10
+pub const __REDIRECT_NTH = @compileError("unable to translate C expr: unexpected token '__asm__'");
+// /usr/include/sys/cdefs.h:417:11
+pub const __REDIRECT_NTHNL = @compileError("unable to translate C expr: unexpected token '__asm__'");
+// /usr/include/sys/cdefs.h:419:11
+pub const __ASMNAME = @compileError("unable to translate macro: undefined identifier `__USER_LABEL_PREFIX__`");
+// /usr/include/sys/cdefs.h:422:10
 pub inline fn __ASMNAME2(prefix: anytype, cname: anytype) @TypeOf(__STRING(prefix) ++ cname) {
     _ = &prefix;
     _ = &cname;
@@ -8145,34 +8215,56 @@ pub inline fn __ASMNAME2(prefix: anytype, cname: anytype) @TypeOf(__STRING(prefi
 }
 pub const __REDIRECT_FORTIFY = __REDIRECT;
 pub const __REDIRECT_FORTIFY_NTH = __REDIRECT_NTH;
-pub const __attribute_malloc__ = @compileError("unable to translate macro: undefined identifier `__malloc__`"); // /usr/include/sys/cdefs.h:452:10
-pub const __attribute_alloc_size__ = @compileError("unable to translate macro: undefined identifier `__alloc_size__`"); // /usr/include/sys/cdefs.h:460:10
-pub const __attribute_alloc_align__ = @compileError("unable to translate macro: undefined identifier `__alloc_align__`"); // /usr/include/sys/cdefs.h:469:10
-pub const __attribute_pure__ = @compileError("unable to translate macro: undefined identifier `__pure__`"); // /usr/include/sys/cdefs.h:479:10
-pub const __attribute_const__ = @compileError("unable to translate C expr: unexpected token '__attribute__'"); // /usr/include/sys/cdefs.h:486:10
-pub const __attribute_maybe_unused__ = @compileError("unable to translate macro: undefined identifier `__unused__`"); // /usr/include/sys/cdefs.h:492:10
-pub const __attribute_used__ = @compileError("unable to translate macro: undefined identifier `__used__`"); // /usr/include/sys/cdefs.h:501:10
-pub const __attribute_noinline__ = @compileError("unable to translate macro: undefined identifier `__noinline__`"); // /usr/include/sys/cdefs.h:502:10
-pub const __attribute_deprecated__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`"); // /usr/include/sys/cdefs.h:510:10
-pub const __attribute_deprecated_msg__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`"); // /usr/include/sys/cdefs.h:520:10
-pub const __attribute_format_arg__ = @compileError("unable to translate macro: undefined identifier `__format_arg__`"); // /usr/include/sys/cdefs.h:533:10
-pub const __attribute_format_strfmon__ = @compileError("unable to translate macro: undefined identifier `__format__`"); // /usr/include/sys/cdefs.h:543:10
-pub const __attribute_nonnull__ = @compileError("unable to translate macro: undefined identifier `__nonnull__`"); // /usr/include/sys/cdefs.h:555:11
+pub const __attribute_malloc__ = @compileError("unable to translate macro: undefined identifier `__malloc__`");
+// /usr/include/sys/cdefs.h:452:10
+pub const __attribute_alloc_size__ = @compileError("unable to translate macro: undefined identifier `__alloc_size__`");
+// /usr/include/sys/cdefs.h:460:10
+pub const __attribute_alloc_align__ = @compileError("unable to translate macro: undefined identifier `__alloc_align__`");
+// /usr/include/sys/cdefs.h:469:10
+pub const __attribute_pure__ = @compileError("unable to translate macro: undefined identifier `__pure__`");
+// /usr/include/sys/cdefs.h:479:10
+pub const __attribute_const__ = @compileError("unable to translate C expr: unexpected token '__attribute__'");
+// /usr/include/sys/cdefs.h:486:10
+pub const __attribute_maybe_unused__ = @compileError("unable to translate macro: undefined identifier `__unused__`");
+// /usr/include/sys/cdefs.h:492:10
+pub const __attribute_used__ = @compileError("unable to translate macro: undefined identifier `__used__`");
+// /usr/include/sys/cdefs.h:501:10
+pub const __attribute_noinline__ = @compileError("unable to translate macro: undefined identifier `__noinline__`");
+// /usr/include/sys/cdefs.h:502:10
+pub const __attribute_deprecated__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`");
+// /usr/include/sys/cdefs.h:510:10
+pub const __attribute_deprecated_msg__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`");
+// /usr/include/sys/cdefs.h:520:10
+pub const __attribute_format_arg__ = @compileError("unable to translate macro: undefined identifier `__format_arg__`");
+// /usr/include/sys/cdefs.h:533:10
+pub const __attribute_format_strfmon__ = @compileError("unable to translate macro: undefined identifier `__format__`");
+// /usr/include/sys/cdefs.h:543:10
+pub const __attribute_nonnull__ = @compileError("unable to translate macro: undefined identifier `__nonnull__`");
+// /usr/include/sys/cdefs.h:555:11
 pub inline fn __nonnull(params: anytype) @TypeOf(__attribute_nonnull__(params)) {
     _ = &params;
     return __attribute_nonnull__(params);
 }
-pub const __returns_nonnull = @compileError("unable to translate macro: undefined identifier `__returns_nonnull__`"); // /usr/include/sys/cdefs.h:568:10
-pub const __attribute_warn_unused_result__ = @compileError("unable to translate macro: undefined identifier `__warn_unused_result__`"); // /usr/include/sys/cdefs.h:577:10
+pub const __returns_nonnull = @compileError("unable to translate macro: undefined identifier `__returns_nonnull__`");
+// /usr/include/sys/cdefs.h:568:10
+pub const __attribute_warn_unused_result__ = @compileError("unable to translate macro: undefined identifier `__warn_unused_result__`");
+// /usr/include/sys/cdefs.h:577:10
 pub const __wur = "";
-pub const __always_inline = @compileError("unable to translate macro: undefined identifier `__always_inline__`"); // /usr/include/sys/cdefs.h:595:10
-pub const __attribute_artificial__ = @compileError("unable to translate macro: undefined identifier `__artificial__`"); // /usr/include/sys/cdefs.h:604:10
-pub const __extern_inline = @compileError("unable to translate C expr: unexpected token 'extern'"); // /usr/include/sys/cdefs.h:626:11
-pub const __extern_always_inline = @compileError("unable to translate C expr: unexpected token 'extern'"); // /usr/include/sys/cdefs.h:627:11
+pub const __always_inline = @compileError("unable to translate macro: undefined identifier `__always_inline__`");
+// /usr/include/sys/cdefs.h:595:10
+pub const __attribute_artificial__ = @compileError("unable to translate macro: undefined identifier `__artificial__`");
+// /usr/include/sys/cdefs.h:604:10
+pub const __extern_inline = @compileError("unable to translate C expr: unexpected token 'extern'");
+// /usr/include/sys/cdefs.h:626:11
+pub const __extern_always_inline = @compileError("unable to translate C expr: unexpected token 'extern'");
+// /usr/include/sys/cdefs.h:627:11
 pub const __fortify_function = __extern_always_inline ++ __attribute_artificial__;
-pub const __va_arg_pack = @compileError("unable to translate macro: undefined identifier `__builtin_va_arg_pack`"); // /usr/include/sys/cdefs.h:638:10
-pub const __va_arg_pack_len = @compileError("unable to translate macro: undefined identifier `__builtin_va_arg_pack_len`"); // /usr/include/sys/cdefs.h:639:10
-pub const __restrict_arr = @compileError("unable to translate C expr: unexpected token '__restrict'"); // /usr/include/sys/cdefs.h:666:10
+pub const __va_arg_pack = @compileError("unable to translate macro: undefined identifier `__builtin_va_arg_pack`");
+// /usr/include/sys/cdefs.h:638:10
+pub const __va_arg_pack_len = @compileError("unable to translate macro: undefined identifier `__builtin_va_arg_pack_len`");
+// /usr/include/sys/cdefs.h:639:10
+pub const __restrict_arr = @compileError("unable to translate C expr: unexpected token '__restrict'");
+// /usr/include/sys/cdefs.h:666:10
 pub inline fn __glibc_unlikely(cond: anytype) @TypeOf(__builtin.expect(cond, @as(c_int, 0))) {
     _ = &cond;
     return __builtin.expect(cond, @as(c_int, 0));
@@ -8229,10 +8321,13 @@ pub inline fn __REDIRECT_NTH_LDBL(name: anytype, proto: anytype, alias: anytype)
     _ = &alias;
     return __REDIRECT_NTH(name, proto, alias);
 }
-pub const __glibc_macro_warning1 = @compileError("unable to translate macro: undefined identifier `_Pragma`"); // /usr/include/sys/cdefs.h:807:10
-pub const __glibc_macro_warning = @compileError("unable to translate macro: undefined identifier `GCC`"); // /usr/include/sys/cdefs.h:808:10
+pub const __glibc_macro_warning1 = @compileError("unable to translate macro: undefined identifier `_Pragma`");
+// /usr/include/sys/cdefs.h:807:10
+pub const __glibc_macro_warning = @compileError("unable to translate macro: undefined identifier `GCC`");
+// /usr/include/sys/cdefs.h:808:10
 pub const __HAVE_GENERIC_SELECTION = @as(c_int, 1);
-pub const __glibc_const_generic = @compileError("unable to translate C expr: expected type instead got 'const'"); // /usr/include/sys/cdefs.h:837:10
+pub const __glibc_const_generic = @compileError("unable to translate C expr: expected type instead got 'const'");
+// /usr/include/sys/cdefs.h:837:10
 pub inline fn __fortified_attr_access(a: anytype, o: anytype, s: anytype) void {
     _ = &a;
     _ = &o;
@@ -8253,8 +8348,10 @@ pub inline fn __attr_dealloc(dealloc: anytype, argno: anytype) void {
     return;
 }
 pub const __attr_dealloc_free = "";
-pub const __attribute_returns_twice__ = @compileError("unable to translate macro: undefined identifier `__returns_twice__`"); // /usr/include/sys/cdefs.h:884:10
-pub const __attribute_struct_may_alias__ = @compileError("unable to translate macro: undefined identifier `__may_alias__`"); // /usr/include/sys/cdefs.h:893:10
+pub const __attribute_returns_twice__ = @compileError("unable to translate macro: undefined identifier `__returns_twice__`");
+// /usr/include/sys/cdefs.h:884:10
+pub const __attribute_struct_may_alias__ = @compileError("unable to translate macro: undefined identifier `__may_alias__`");
+// /usr/include/sys/cdefs.h:893:10
 pub const __stub___compat_bdflush = "";
 pub const __stub_chflags = "";
 pub const __stub_fchflags = "";
@@ -8267,14 +8364,20 @@ pub const __need_size_t = "";
 pub const __need_NULL = "";
 pub const __STDC_VERSION_STDDEF_H__ = @as(c_long, 202311);
 pub const NULL = __helpers.cast(?*anyopaque, @as(c_int, 0));
-pub const offsetof = @compileError("unable to translate macro: undefined identifier `__builtin_offsetof`"); // /usr/lib/zig/compiler/aro/include/stddef.h:18:9
+pub const offsetof = @compileError("unable to translate macro: undefined identifier `__builtin_offsetof`");
+// jaetools/third-party/aro/include/stddef.h:18:9
 pub const __need___va_list = "";
 pub const __STDC_VERSION_STDARG_H__ = @as(c_int, 0);
-pub const va_start = @compileError("unable to translate macro: undefined identifier `__builtin_va_start`"); // /usr/lib/zig/compiler/aro/include/stdarg.h:12:9
-pub const va_end = @compileError("unable to translate macro: undefined identifier `__builtin_va_end`"); // /usr/lib/zig/compiler/aro/include/stdarg.h:14:9
-pub const va_arg = @compileError("unable to translate macro: undefined identifier `__builtin_va_arg`"); // /usr/lib/zig/compiler/aro/include/stdarg.h:15:9
-pub const __va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`"); // /usr/lib/zig/compiler/aro/include/stdarg.h:18:9
-pub const va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`"); // /usr/lib/zig/compiler/aro/include/stdarg.h:22:9
+pub const va_start = @compileError("unable to translate macro: undefined identifier `__builtin_va_start`");
+// jaetools/third-party/aro/include/stdarg.h:12:9
+pub const va_end = @compileError("unable to translate macro: undefined identifier `__builtin_va_end`");
+// jaetools/third-party/aro/include/stdarg.h:14:9
+pub const va_arg = @compileError("unable to translate macro: undefined identifier `__builtin_va_arg`");
+// jaetools/third-party/aro/include/stdarg.h:15:9
+pub const __va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`");
+// jaetools/third-party/aro/include/stdarg.h:18:9
+pub const va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`");
+// jaetools/third-party/aro/include/stdarg.h:22:9
 pub const __GNUC_VA_LIST = @as(c_int, 1);
 pub const _BITS_TYPES_H = @as(c_int, 1);
 pub const __S16_TYPE = c_short;
@@ -8324,7 +8427,8 @@ pub const __KEY_T_TYPE = __S32_TYPE;
 pub const __CLOCKID_T_TYPE = __S32_TYPE;
 pub const __TIMER_T_TYPE = ?*anyopaque;
 pub const __BLKSIZE_T_TYPE = __SYSCALL_SLONG_TYPE;
-pub const __FSID_T_TYPE = @compileError("unable to translate macro: undefined identifier `__val`"); // /usr/include/bits/typesizes.h:73:9
+pub const __FSID_T_TYPE = @compileError("unable to translate macro: undefined identifier `__val`");
+// /usr/include/bits/typesizes.h:73:9
 pub const __SSIZE_T_TYPE = __SWORD_TYPE;
 pub const __CPU_MASK_TYPE = __SYSCALL_ULONG_TYPE;
 pub const __OFF_T_MATCHES_OFF64_T = @as(c_int, 1);
@@ -8341,8 +8445,10 @@ pub const _____fpos64_t_defined = @as(c_int, 1);
 pub const ____FILE_defined = @as(c_int, 1);
 pub const __FILE_defined = @as(c_int, 1);
 pub const __struct_FILE_defined = @as(c_int, 1);
-pub const __getc_unlocked_body = @compileError("TODO postfix inc/dec expr"); // /usr/include/bits/types/struct_FILE.h:113:9
-pub const __putc_unlocked_body = @compileError("TODO postfix inc/dec expr"); // /usr/include/bits/types/struct_FILE.h:117:9
+pub const __getc_unlocked_body = @compileError("TODO postfix inc/dec expr");
+// /usr/include/bits/types/struct_FILE.h:113:9
+pub const __putc_unlocked_body = @compileError("TODO postfix inc/dec expr");
+// /usr/include/bits/types/struct_FILE.h:117:9
 pub const _IO_EOF_SEEN = @as(c_int, 0x0010);
 pub inline fn __feof_unlocked_body(_fp: anytype) @TypeOf((_fp.*._flags & _IO_EOF_SEEN) != @as(c_int, 0)) {
     _ = &_fp;
@@ -8379,8 +8485,10 @@ pub const __HAVE_FLOAT128 = @as(c_int, 1);
 pub const __HAVE_DISTINCT_FLOAT128 = @as(c_int, 1);
 pub const __HAVE_FLOAT64X = @as(c_int, 1);
 pub const __HAVE_FLOAT64X_LONG_DOUBLE = @as(c_int, 1);
-pub const __f128 = @compileError("unable to translate macro: undefined identifier `f128`"); // /usr/include/bits/floatn.h:72:12
-pub const __CFLOAT128 = @compileError("unable to translate: invalid numeric type"); // /usr/include/bits/floatn.h:86:12
+pub const __f128 = @compileError("unable to translate macro: undefined identifier `f128`");
+// /usr/include/bits/floatn.h:72:12
+pub const __CFLOAT128 = @compileError("unable to translate: invalid numeric type");
+// /usr/include/bits/floatn.h:86:12
 pub const _BITS_FLOATN_COMMON_H = "";
 pub const __HAVE_FLOAT16 = @as(c_int, 0);
 pub const __HAVE_FLOAT32 = @as(c_int, 1);
@@ -8395,15 +8503,22 @@ pub const __HAVE_DISTINCT_FLOAT64X = @as(c_int, 0);
 pub const __HAVE_DISTINCT_FLOAT128X = __HAVE_FLOAT128X;
 pub const __HAVE_FLOAT128_UNLIKE_LDBL = (__HAVE_DISTINCT_FLOAT128 != 0) and (__LDBL_MANT_DIG__ != @as(c_int, 113));
 pub const __HAVE_FLOATN_NOT_TYPEDEF = @as(c_int, 1);
-pub const __f32 = @compileError("unable to translate macro: undefined identifier `f32`"); // /usr/include/bits/floatn-common.h:93:12
-pub const __f64 = @compileError("unable to translate macro: undefined identifier `f64`"); // /usr/include/bits/floatn-common.h:105:12
-pub const __f32x = @compileError("unable to translate macro: undefined identifier `f32x`"); // /usr/include/bits/floatn-common.h:113:12
-pub const __f64x = @compileError("unable to translate macro: undefined identifier `f64x`"); // /usr/include/bits/floatn-common.h:125:12
-pub const __CFLOAT32 = @compileError("unable to translate: invalid numeric type"); // /usr/include/bits/floatn-common.h:151:12
-pub const __CFLOAT64 = @compileError("unable to translate: invalid numeric type"); // /usr/include/bits/floatn-common.h:163:12
-pub const __CFLOAT32X = @compileError("unable to translate: invalid numeric type"); // /usr/include/bits/floatn-common.h:171:12
-pub const __CFLOAT64X = @compileError("unable to translate: invalid numeric type"); // /usr/include/bits/floatn-common.h:183:12
-pub const __CLANG_STDINT_H = "";
+pub const __f32 = @compileError("unable to translate macro: undefined identifier `f32`");
+// /usr/include/bits/floatn-common.h:93:12
+pub const __f64 = @compileError("unable to translate macro: undefined identifier `f64`");
+// /usr/include/bits/floatn-common.h:105:12
+pub const __f32x = @compileError("unable to translate macro: undefined identifier `f32x`");
+// /usr/include/bits/floatn-common.h:113:12
+pub const __f64x = @compileError("unable to translate macro: undefined identifier `f64x`");
+// /usr/include/bits/floatn-common.h:125:12
+pub const __CFLOAT32 = @compileError("unable to translate: invalid numeric type");
+// /usr/include/bits/floatn-common.h:151:12
+pub const __CFLOAT64 = @compileError("unable to translate: invalid numeric type");
+// /usr/include/bits/floatn-common.h:163:12
+pub const __CFLOAT32X = @compileError("unable to translate: invalid numeric type");
+// /usr/include/bits/floatn-common.h:171:12
+pub const __CFLOAT64X = @compileError("unable to translate: invalid numeric type");
+// /usr/include/bits/floatn-common.h:183:12
 pub const _STDINT_H = @as(c_int, 1);
 pub const __GLIBC_USE_LIB_EXT2 = @as(c_int, 0);
 pub const __GLIBC_USE_IEC_60559_BFP_EXT = @as(c_int, 0);
@@ -8497,18 +8612,22 @@ pub const UINT32_C = __helpers.U_SUFFIX;
 pub const UINT64_C = __helpers.UL_SUFFIX;
 pub const INTMAX_C = __helpers.L_SUFFIX;
 pub const UINTMAX_C = __helpers.UL_SUFFIX;
-pub const API = @compileError("unable to translate macro: undefined identifier `__visibility__`"); // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:18:17
+pub const API = @compileError("unable to translate macro: undefined identifier `__visibility__`");
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:18:17
 pub const @"bool" = bool;
 pub const @"true" = @as(c_int, 1);
 pub const @"false" = @as(c_int, 0);
 pub const __bool_true_false_are_defined = @as(c_int, 1);
-pub const EXTERN = @compileError("unable to translate C expr: unexpected token 'extern'"); // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:29:13
+pub const EXTERN = @compileError("unable to translate C expr: unexpected token 'extern'");
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:29:13
 pub const CIMGUI_API = EXTERN ++ API;
-pub const CONST = @compileError("unable to translate C expr: unexpected token 'const'"); // /home/jae/Documents/ZigProjects/zig-node-editor/jaetools/third-party/imgui/upstream/cimgui/cimgui.h:33:9
+pub const CONST = @compileError("unable to translate C expr: unexpected token 'const'");
+// jaetools/third-party/imgui/upstream/cimgui/cimgui.h:33:9
 pub const IM_UNICODE_CODEPOINT_MAX = __helpers.promoteIntLiteral(c_int, 0xFFFF, .hex);
 pub const IMGUI_HAS_DOCK = @as(c_int, 1);
 pub const ImTextureID_Invalid = __helpers.cast(ImTextureID, @as(c_int, 0));
 pub const CIMMODES_EDITOR_INCLUDED = "";
+pub const CIMMODES_EDITOR_EXTENSIONS_INCLUDED = "";
 pub const CIMGUICTE_INCLUDED = "";
 pub const IMGUI_IMPL_API = "";
 pub const _G_fpos_t = struct__G_fpos_t;
