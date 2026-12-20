@@ -237,11 +237,11 @@ const sdl_zig_entry = struct {
     fn main(init: process.Init.Minimal) !void {
         // NOTE(jae): 2026-05-05
         // If need custom setup for another platform, look at callMain() in lib/std/start.zig
-        const default_init = &AppMemory.global_instance.startup;
-        default_init.init(init);
-        errdefer default_init.deinit();
+        const app_memory = AppMemory.global_instance;
+        app_memory.startup.init(init);
+        errdefer app_memory.startup.deinit();
 
-        const app_memory = initPlatformAndAppAndCallOnStart() catch |err| {
+        initPlatformAndAppAndCallOnStart(app_memory) catch |err| {
             Platform.logUnhandledError(err);
             return err;
         };
