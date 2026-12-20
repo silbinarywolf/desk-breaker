@@ -302,9 +302,9 @@ pub const NextTimer = struct {
 mode: Mode,
 
 io: std.Io,
-allocator: Allocator,
+gpa: Allocator,
 /// stores printed text per-frame and other temporary things
-temp_allocator: std.heap.ArenaAllocator,
+temp_allocator: std.heap.FixedBufferAllocator,
 
 platform: *de.Platform,
 
@@ -454,8 +454,8 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
     app.* = .{
         .mode = .regular,
         .io = io,
-        .allocator = gpa,
-        .temp_allocator = std.heap.ArenaAllocator.init(gpa),
+        .gpa = gpa,
+        .temp_allocator = std.heap.FixedBufferAllocator.init(try gpa.alloc(u8, 256 * 1024)),
         .platform = startup.platform,
         .icon = icon,
         .icon_red = icon_red,
@@ -479,7 +479,7 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
     try app.createOrFocusAppWindow();
 
     // setup tray
-    app.tray = sdl.SDL_CreateTray(app.icon.surface, App.Name) orelse create_tray: {
+    app.tray = sdl.SDL_CreateTray(app.icon.raw.surface, App.Name) orelse create_tray: {
         // NOTE(jae): 2026-11-29
         // Looking at source code of SDL3, it only returns an error if an error
         // actually occurred.
@@ -521,7 +521,7 @@ pub fn onInit(startup: de.Startup, app: *App) !void {
 }
 
 pub fn deinit(app: *App) void {
-    const allocator = app.allocator;
+    const gpa = app.gpa;
 
     app.ui.ui_allocator.deinit();
     if (app.window) |app_window| {
@@ -533,21 +533,21 @@ pub fn deinit(app: *App) void {
     for (app.popup_windows.items) |*window| {
         window.deinit();
     }
-    app.popup_windows.deinit(allocator);
+    app.popup_windows.deinit(gpa);
     for (app.taking_break_windows.items) |*window| {
         window.deinit();
     }
-    app.taking_break_windows.deinit(allocator);
+    app.taking_break_windows.deinit(gpa);
     if (app.tray) |tray| {
         sdl.SDL_DestroyTray(tray);
     }
     app.process_list.deinit();
-    app.icon_red.deinit(allocator);
-    app.icon.deinit(allocator);
-    app.user_settings.deinit(allocator);
-    allocator.destroy(app.user_settings);
-    app.temp_allocator.deinit();
-    app.platform.deinit();
+    app.icon_red.deinit(gpa);
+    app.icon.deinit(gpa);
+    app.user_settings.deinit(gpa);
+    gpa.destroy(app.user_settings);
+    app.temp_allocator.reset();
+    gpa.free(app.temp_allocator.buffer);
     app.* = undefined;
 }
 
@@ -683,7 +683,7 @@ pub fn onIterate(app: *App) !void {
     // Has processed quit from system tray
     if (app.has_tray_quit) try de.quit();
 
-    _ = app.temp_allocator.reset(.retain_capacity);
+    app.temp_allocator.reset();
 
     // Set new ImGui Frame *after* event polling, otherwise you get rare instances of sticky buttons / interactivity
     // (as per example code: https://github.com/ocornut/imgui/blob/master/examples/example_sdl2_sdlrenderer2/main.cpp)
@@ -788,7 +788,7 @@ pub fn onIterate(app: *App) !void {
             (app.snooze_times_in_a_row == 0 or app.mode == .taking_break))
         {
             if (app.tray_icon != .default) {
-                sdl.SDL_SetTrayIcon(tray, app.icon.surface);
+                sdl.SDL_SetTrayIcon(tray, app.icon.raw.surface);
                 app.tray_icon = .default;
             }
             app.icon_flash_timer = null;
@@ -799,11 +799,11 @@ pub fn onIterate(app: *App) !void {
             if (icon_flash_timer.read() >= 2 * time.ns_per_s) {
                 switch (app.tray_icon) {
                     .default => {
-                        sdl.SDL_SetTrayIcon(tray, app.icon_red.surface);
+                        sdl.SDL_SetTrayIcon(tray, app.icon_red.raw.surface);
                         app.tray_icon = .red;
                     },
                     .red => {
-                        sdl.SDL_SetTrayIcon(tray, app.icon.surface);
+                        sdl.SDL_SetTrayIcon(tray, app.icon.raw.surface);
                         app.tray_icon = .default;
                     },
                 }
@@ -1083,6 +1083,9 @@ pub fn onIterate(app: *App) !void {
 
     // Main application window
     if (app.window) |app_window| appwindowblk: {
+        const zone = de.Profiler.Zone.start(.{ .name = "app.window", .src = @src() });
+        defer zone.end();
+
         imgui.igSetCurrentContext(app_window.imgui.context);
 
         const viewport = @as(?*imgui.ImGuiViewport, imgui.igGetMainViewport()) orelse {
@@ -1180,11 +1183,18 @@ pub fn onIterate(app: *App) !void {
         }
     }
 
-    // Render Incoming break popup(s)
-    try ScreenIncomingBreak.render(app);
+    {
+        const zone = de.Profiler.Zone.start(.{ .name = "incoming_or_taking_break", .src = @src() });
+        defer zone.end();
 
-    // Taking break windows
-    try ScreenTakingBreak.render(app);
+        // Render Incoming break popup(s)
+        try ScreenIncomingBreak.render(app);
+
+        // Taking break windows
+        try ScreenTakingBreak.render(app);
+    }
+
+    try de.Profiler.draw();
 
     // NOTE(jae): 2024-07-28
     // May want to disable this logic if using vsync
@@ -1200,28 +1210,33 @@ pub fn onIterate(app: *App) !void {
     }
 
     // Render
-    const renderWindow = struct {
-        pub fn renderWindow(window: *Window) !void {
-            // Clear screen
-            try window.renderer.clearScreen();
+    {
+        const zone = de.Profiler.Zone.start(.{ .name = "render", .src = @src() });
+        defer zone.end();
 
-            // Render ImGui Draw Calls
-            try window.imgui.render();
+        const renderWindow = struct {
+            pub fn renderWindow(window: *Window) !void {
+                // Clear screen
+                try window.renderer.clearScreen();
 
-            // Present to the screen
-            try window.renderer.render();
+                // Render ImGui Draw Calls
+                try window.imgui.render();
+
+                // Present to the screen
+                try window.renderer.render();
+            }
+        }.renderWindow;
+
+        // Render app window
+        if (app.window) |app_window| {
+            try renderWindow(app_window);
         }
-    }.renderWindow;
-
-    // Render app window
-    if (app.window) |app_window| {
-        try renderWindow(app_window);
-    }
-    for (app.popup_windows.items) |*incoming_break_window| {
-        try renderWindow(incoming_break_window);
-    }
-    for (app.taking_break_windows.items) |*taking_break_window| {
-        try renderWindow(taking_break_window);
+        for (app.popup_windows.items) |*incoming_break_window| {
+            try renderWindow(incoming_break_window);
+        }
+        for (app.taking_break_windows.items) |*taking_break_window| {
+            try renderWindow(taking_break_window);
+        }
     }
 }
 
@@ -1246,7 +1261,7 @@ fn createOrFocusAppWindow(app: *App) !void {
         // Opting to make the window relative to the user resolution for now.
         .size = .{ .windowed_divided_by = 3 },
         .resizeable = true,
-        .icon = app.icon.surface,
+        .icon = app.icon.raw.surface,
     });
     app.window = window;
     app.frames_without_app_input = 0;
@@ -1416,11 +1431,11 @@ pub fn change_mode(app: *App, new_mode: Mode) !void {
         .incoming_break => {
             log.debug("change_mode: incoming break", .{});
             const should_change_state = blk: {
-                try app.popup_windows.append(app.allocator, undefined);
+                try app.popup_windows.append(app.gpa, undefined);
                 var popup_window = &app.popup_windows.items[app.popup_windows.items.len - 1];
                 popup_window.init(.{
                     .title = "Incoming Break",
-                    .icon = app.icon.surface,
+                    .icon = app.icon.raw.surface,
                     .focusable = false,
                     .borderless = true,
                     .always_on_top = true,
@@ -1448,11 +1463,11 @@ pub fn change_mode(app: *App, new_mode: Mode) !void {
         .taking_break => {
             log.debug("change_mode: taking break", .{});
 
-            try app.taking_break_windows.append(app.allocator, undefined);
+            try app.taking_break_windows.append(app.gpa, undefined);
             var taking_break_window = &app.taking_break_windows.items[app.taking_break_windows.items.len - 1];
             taking_break_window.init(.{
                 .title = "Take a break",
-                .icon = app.icon.surface,
+                .icon = app.icon.raw.surface,
                 .borderless = true,
                 .always_on_top = true,
                 .mouse_grabbed = true,

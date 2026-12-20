@@ -76,11 +76,11 @@ pub fn render(app: *App) !void {
                 .timer => "Unnamed Timer",
                 .alarm => "Unnamed Alarm",
             };
-            if (t.name.len > 0) app.allocator.free(t.name);
-            t.name = try app.allocator.dupeSentinel(u8, default_name, 0);
+            if (t.name.len > 0) app.gpa.free(t.name);
+            t.name = try app.gpa.dupeSentinel(u8, default_name, 0);
         } else {
-            if (t.name.len > 0) app.allocator.free(t.name);
-            t.name = try app.allocator.dupeSentinel(u8, timer_name, 0);
+            if (t.name.len > 0) app.gpa.free(t.name);
+            t.name = try app.gpa.dupeSentinel(u8, timer_name, 0);
         }
         var should_save_or_create = false;
         switch (t.kind) {
@@ -110,7 +110,7 @@ pub fn render(app: *App) !void {
                 app.user_settings.timers.items[timer_id_index] = t;
             } else {
                 // Create new
-                try app.user_settings.timers.append(app.allocator, t);
+                try app.user_settings.timers.append(app.gpa, t);
                 ui_timer.id = .fromIndex(app.user_settings.timers.items.len - 1);
             }
             app.ui.screen = .overview;

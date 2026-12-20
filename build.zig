@@ -239,6 +239,29 @@ pub fn build(b: *std.Build) !void {
         //     app.addImport("wuffs", wuffs_dep.module("wuffs"));
         // }
 
+        // NOTE(jae): 2026-11-30
+        // Look at installing Tracy for profiling
+        //
+        // switch (optimize) {
+        //     .debug => {
+        //         const tracy_dep = b.dependency("tracy", .{
+        //             .target = target,
+        //             .optimize = optimize,
+        //         });
+        //         const tracy = tracy_dep.module("tracy");
+        //         app.addImport("tracy", tracy);
+        //
+        //         if (b.lazyImport(@This(), "tracy_options")) |tracy_options_import| {
+        //             const tracy_options = tracy_options_import.standard(b, .{
+        //                 .target = target,
+        //                 .optimize = optimize,
+        //             });
+        //             app.addImport("tracy_options", tracy_options);
+        //         }
+        //     },
+        //     else => {},
+        // }
+
         // add Wayland module if building on Linux
         if (target.result.os.tag == .linux and !target.result.abi.isAndroid()) {
             // const wayland_sdl_ffi_module_name: [:0]const u8 = "";
@@ -246,7 +269,7 @@ pub fn build(b: *std.Build) !void {
             const wayland_gen_mod: *std.Build.Module = waylandblk: {
                 // NOTE(jae): Disabled until I need to re-generate the existing "wayland-gen.zig" file
                 const add_generated_wayland_module = false;
-                if (!add_generated_wayland_module) {
+                if (comptime !add_generated_wayland_module) {
                     // NOTE(jae): 2026-01-03
                     // Inlined the generated Zig file as "wayland-gen.zig" but it's cut-down to the exact deps that I need
                     break :waylandblk b.createModule(.{
@@ -420,6 +443,15 @@ pub fn build(b: *std.Build) !void {
                 psptool.buildPBP(exe);
             },
             else => {
+                // Add support for ZLS build-on-save
+                // https://zigtools.org/zls/guides/build-on-save/
+                const exe_check = b.addExecutable(.{
+                    .name = app_name,
+                    .root_module = app,
+                });
+                const check = b.step("check", "Check if application compiles");
+                check.dependOn(&exe_check.step);
+
                 const run_step = b.step("run", "Run the application");
                 const run_cmd = b.addRunArtifact(exe);
                 run_step.dependOn(&run_cmd.step);

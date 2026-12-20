@@ -26,6 +26,9 @@ pub const de_options: de.Options = .{
     .imgui = .{
         .default_font_size = 29,
     },
+    .dev_tools = .{
+        // .enable_profiling = true,
+    },
 };
 
 pub const main = de.main;

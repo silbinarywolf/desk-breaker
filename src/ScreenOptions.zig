@@ -98,7 +98,7 @@ pub fn render(app: *App) !void {
     }
 
     if (ui_options_metadata.display_names_buf.len > 0) {
-        var display_index_ui: c_int = @intFromEnum(ui_options.display_index);
+        var display_index_ui: c_int = @backingInt(ui_options.display_index);
         _ = imgui.igCombo_Str(
             "Display",
             &display_index_ui,
@@ -106,7 +106,7 @@ pub fn render(app: *App) !void {
             0,
         );
         if (display_index_ui >= 0) {
-            ui_options.display_index = @enumFromInt(display_index_ui);
+            ui_options.display_index = @fromBackingInt(@intCast(display_index_ui));
         }
     }
 
@@ -294,7 +294,7 @@ pub fn render(app: *App) !void {
         }
         if (!has_error) {
             // free allocated data that changed (strings)
-            app.allocator.free(app.user_settings.settings.incoming_break_message);
+            app.gpa.free(app.user_settings.settings.incoming_break_message);
 
             // update from fields / text
             app.user_settings.settings = .{
@@ -303,7 +303,7 @@ pub fn render(app: *App) !void {
                 .time_till_break = time_till_break,
                 .break_time = break_time,
                 .incoming_break = incoming_break,
-                .incoming_break_message = try app.allocator.dupe(u8, incoming_break_message),
+                .incoming_break_message = try app.gpa.dupe(u8, incoming_break_message),
                 .max_snoozes_in_a_row = max_snoozes_in_a_row,
             };
 
