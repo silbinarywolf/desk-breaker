@@ -1,5 +1,6 @@
 const std = @import("std");
 const ArrayList = std.ArrayList;
+const Translator = @import("translate_c").Translator;
 
 const Dependency = std.Build.Dependency;
 const LazyPath = std.Build.LazyPath;
@@ -272,10 +273,11 @@ pub fn build(b: *std.Build) !void {
     b.installArtifact(lib);
 
     // Imgui Translate C-code
-    var c_translate = b.addTranslateC(.{
+    var c_translate: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = b.path("src/zig_translate_c_imgui.h"),
         .target = target,
         .optimize = optimize,
-        .root_source_file = b.path("src/zig_translate_c_imgui.h"),
+        .default_init = true,
     });
     for (imgui_define_macros) |define_macro| {
         c_translate.defineCMacro(define_macro, "1");
@@ -308,6 +310,16 @@ pub fn build(b: *std.Build) !void {
             .flags = &.{"-std=c++14"},
         });
 
+        // Add cimnodes_editor
+        mod.addCSourceFiles(.{
+            .root = cimnodes_editor_path,
+            .files = &.{
+                "cimnodes_editor.cpp",
+            },
+            .flags = cpp_flags,
+        });
+        mod.addIncludePath(cimnodes_editor_path);
+
         // Optional Blueprint widgets (icon drawing)
         {
             mod.addCSourceFiles(.{
@@ -319,16 +331,15 @@ pub fn build(b: *std.Build) !void {
                 .flags = &.{"-std=c++14"},
             });
             mod.addIncludePath(imgui_node_editor_blueprint_utilities);
-        }
 
-        // Add cimnodes_editor
-        mod.addCSourceFiles(.{
-            .root = cimnodes_editor_path,
-            .files = &.{
-                "cimnodes_editor.cpp",
-            },
-            .flags = cpp_flags,
-        });
+            const node_editor_extension_path = b.path("src/imgui_node_editor_extension");
+            mod.addCSourceFiles(.{
+                .root = node_editor_extension_path,
+                .files = &.{"cimnodes_editor_extension.cpp"},
+                .flags = cpp_flags,
+            });
+            c_translate.addIncludePath(node_editor_extension_path);
+        }
 
         mod.addIncludePath(imgui_node_editor_path);
         mod.addIncludePath(zig_cimnodes_editor_headers_path);
@@ -386,12 +397,23 @@ pub fn build(b: *std.Build) !void {
         c_translate.addIncludePath(cimgui_color_text_edit_path);
     }
 
-    _ = b.addModule("imgui", .{
-        .target = target,
-        .optimize = optimize,
-        .root_source_file = if (!enable_imgui_node_editor and !enable_imgui_color_text_edit) b.path("src/imgui-gen.zig") else b.path("src/imgui-gen-all.zig"),
-        // .root_source_file = c_translate.getOutput(),
-    });
+    {
+        const moduleName = "imgui";
+        // const module = c_translate.mod;
+        const module = b.createModule(.{
+            .root_source_file = b.path("src/imgui-gen-all.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        const gop = b.modules.getOrPutValue(
+            b.graph.arena,
+            b.graph.dupeString(moduleName),
+            module,
+        ) catch @panic("OOM");
+        if (gop.found_existing) {
+            std.debug.panic("A module with the name {q} has already been added to the package. Consider creating a private module with std.Build.createModule", .{moduleName});
+        }
+    }
 
     // Export paths
     b.addNamedLazyPath("imgui_include_path", imgui_include_path);

@@ -1,4 +1,5 @@
 # Zig 0.17.1 <- note from Jae
+# See: https://codeberg.org/ziglang/zig#testing-zig-code-with-lldb
 
 # pretty printing for the zig language, zig standard library, and zig compiler.
 # put commands in ~/.lldbinit to run them automatically when starting lldb

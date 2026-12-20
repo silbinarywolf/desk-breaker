@@ -217,7 +217,6 @@ pub fn addEmccCommand(tools: *Tools, artifact: *Step.Compile) *Emcc {
             const link_libc = module.link_libc orelse false;
             const link_libcpp = module.link_libcpp orelse false;
             if (link_libc or link_libcpp) {
-                // log.info("{s}", .{module.root_source_file.?.getDisplayName()});
                 module.addSystemIncludePath(tools.sysroot_include_path);
             }
         }
@@ -226,16 +225,8 @@ pub fn addEmccCommand(tools: *Tools, artifact: *Step.Compile) *Emcc {
             const root_source_file = module.root_source_file orelse continue;
             switch (root_source_file) {
                 .generated => |gen| {
-                    const step: *std.Build.Step = if (builtin.zig_version.major == 0 and builtin.zig_version.minor <= 16)
-                        // Deprecated: Zig 0.16.X, used to get Step directly
-                        gen.file.step
-                    else
-                        b.graph.generated_files.items[@backingInt(gen.index)];
-                    const tag = if (builtin.zig_version.major == 0 and builtin.zig_version.minor <= 16)
-                        // Deprecated: Zig 0.16.X, renamed to tag in later versions
-                        step.id
-                    else
-                        step.tag;
+                    const step: *std.Build.Step = b.graph.generated_files.items[@backingInt(gen.index)];
+                    const tag = step.tag;
                     switch (tag) {
                         .translate_c => {
                             // Detect if using Translate-C vendored version
