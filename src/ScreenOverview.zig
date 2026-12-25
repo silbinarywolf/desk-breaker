@@ -123,8 +123,12 @@ pub fn render(app: *App) !void {
                 } else {
                     imgui.igText("DEBUG: Time since last activity: (none detected)");
                 }
+
                 if (!app.has_global_mouse_support) {
-                    imgui.igText("DEBUG: No global mouse support");
+                    switch (app.idle_detection.idleState()) {
+                        .unknown => imgui.igText("DEBUG: No global mouse support"),
+                        .idle, .resumed => {},
+                    }
                 }
                 if (app.time_till_next_timer_complete()) |next_timer| {
                     imgui.igText(try app.tprint("DEBUG: Time till popout: {f}", .{next_timer.time_till_next_break.formatLong()}));

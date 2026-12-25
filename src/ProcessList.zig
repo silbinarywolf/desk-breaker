@@ -262,7 +262,7 @@ const WindowsProcessList = struct {
                 defer ole32.SysFreeString(resource);
 
                 var r: *wbemuuid.IWbemServices = undefined;
-                const hr: Win32Error = @enumFromInt(locator.lpVtbl.*.ConnectServer.?(locator, resource, null, null, null, 0, null, null, @ptrCast(&r)));
+                const hr: Win32Error = @fromBackingInt(@intCast(locator.lpVtbl.*.ConnectServer.?(locator, resource, null, null, null, 0, null, null, @ptrCast(&r))));
                 if (hr != .SUCCESS) return windows.unexpectedError(hr);
                 break :hrblk r;
             };
@@ -306,7 +306,7 @@ const WindowsProcessList = struct {
             // Issue a WMI query
             const results: *wbemuuid.IEnumWbemClassObject = hrblk: {
                 var r: *wbemuuid.IEnumWbemClassObject = undefined;
-                const hr: Win32Error = @enumFromInt(services.lpVtbl.*.ExecQuery.?(services, self.language, self.query, wbemuuid.WBEM_FLAG_FORWARD_ONLY, null, @ptrCast(&r)));
+                const hr: Win32Error = @fromBackingInt(@intCast(services.lpVtbl.*.ExecQuery.?(services, self.language, self.query, wbemuuid.WBEM_FLAG_FORWARD_ONLY, null, @ptrCast(&r))));
                 if (hr != .SUCCESS) return windows.unexpectedError(hr);
                 break :hrblk r;
             };
@@ -321,7 +321,7 @@ const WindowsProcessList = struct {
                 var result: *wbemuuid.IWbemClassObject = undefined;
                 var returned_count: windows.ULONG = 0;
                 {
-                    const hr: Win32Error = @enumFromInt(results.lpVtbl.*.Next.?(results, ms_wait, 1, @ptrCast(&result), &returned_count));
+                    const hr: Win32Error = @fromBackingInt(@intCast(results.lpVtbl.*.Next.?(results, ms_wait, 1, @ptrCast(&result), &returned_count)));
                     if (hr != .SUCCESS) break;
                 }
                 defer _ = result.lpVtbl.*.Release.?(result);
@@ -337,7 +337,7 @@ const WindowsProcessList = struct {
                 // - exe: "C:\Microsoft VS Code\Code.exe" --type=utility --utility-sub-type=node.mojom.NodeService
                 var column: wbemuuid.VARIANT = undefined;
                 {
-                    const hr: Win32Error = @enumFromInt(result.lpVtbl.*.Get.?(result, std.unicode.wtf8ToWtf16LeStringLiteral("CommandLine"), 0, &column, 0, 0));
+                    const hr: Win32Error = @fromBackingInt(@intCast(result.lpVtbl.*.Get.?(result, std.unicode.wtf8ToWtf16LeStringLiteral("CommandLine"), 0, &column, 0, 0)));
                     if (hr != .SUCCESS) return windows.unexpectedError(hr);
                 }
                 const column_ptr = column.unnamed_0.unnamed_0.unnamed_0.bstrVal;
@@ -404,7 +404,7 @@ const LinuxProcessList = struct {
     }
 
     fn open(self: *@This(), allocator: std.mem.Allocator, io: std.Io) OpenError!void {
-        var proc = Dir.openDirAbsolute(io, "/proc", .{
+        var proc = Dir.cwd().openDir(io, "/proc", .{
             .iterate = true,
         }) catch |err| switch (err) {
             error.AccessDenied => return error.AccessDenied,
@@ -433,15 +433,39 @@ const LinuxProcessList = struct {
         var proc_pid_info_buf: [64]u8 = undefined;
         entryloop: while (try self.it.next(self.io)) |entry| {
             if (entry.name.len >= 1 and entry.name[0] >= '0' and entry.name[0] <= '9') {
-                const proc_exe_path = try std.fmt.bufPrint(proc_pid_info_buf[0..], "{s}/exe", .{entry.name});
-                const filepath_size = proc.readLink(self.io, proc_exe_path, self.it_exe_filepath_buf[0..]) catch |err| switch (err) {
-                    // Ignore processes that
-                    // - We don't have access to
-                    // - That were closed / no longer exist
-                    error.AccessDenied, error.FileNotFound => continue :entryloop,
-                    else => return err,
+                const filepath: []const u8 = filepath: {
+                    // NOTE(jae): 2026-12-25
+                    // Things changed in CachyOS/Steam/Wine 11 for processes, so '{process_id}/exe'
+                    // does not work well for auto-detection anymore so now we do:
+                    // - Get working directory via '{process_id}/cwd'  = /home/USER/.local/share/Steam/steamapps/common/MONOMOON
+                    // - Get command           via '{process_id}/comm' = 'steam-runtime-l' or 'MONOMOON.exe'
+                    const proc_cwd_path = try std.fmt.bufPrint(proc_pid_info_buf[0..], "{s}/cwd", .{entry.name});
+                    const proc_cwd_size = proc.readLink(self.io, proc_cwd_path, self.it_exe_filepath_buf[0..]) catch |err| switch (err) {
+                        // Ignore processes that
+                        // - We don't have access to
+                        // - That were closed / no longer exist
+                        error.AccessDenied, error.FileNotFound => continue :entryloop,
+                        else => return err,
+                    };
+                    var buf_ind = proc_cwd_size;
+                    self.it_exe_filepath_buf[buf_ind] = '/';
+                    buf_ind += 1;
+                    // ie. 'steam-runtime-l' or 'MONOMOON.exe'
+                    const proc_comm_path = try std.fmt.bufPrint(proc_pid_info_buf[0..], "{s}/comm", .{entry.name});
+                    const proc_comm_data = proc.readFile(self.io, proc_comm_path, self.it_exe_filepath_buf[buf_ind..]) catch |err| switch (err) {
+                        // Ignore processes that
+                        // - We don't have access to
+                        // - That were closed / no longer exist
+                        error.AccessDenied, error.FileNotFound => continue :entryloop,
+                        else => return err,
+                    };
+                    buf_ind += proc_comm_data.len;
+                    // ie. /home/USER/.local/share/Steam/steamapps/common/MONOMOON/steam-runtime-l
+                    const filepath = self.it_exe_filepath_buf[0..buf_ind];
+                    // log.debug("{s} -- {s}", .{ entry.name, filepath });
+                    break :filepath filepath;
                 };
-                const filepath = self.it_exe_filepath_buf[0..filepath_size];
+
                 const basename = std.fs.path.basename(filepath);
 
                 const jar_arguments: []const u8 = argblk: {
@@ -455,16 +479,25 @@ const LinuxProcessList = struct {
                     // If Java application, then extract the argument contains references to '.jar' files
                     const proc_args = try std.fmt.bufPrint(proc_pid_info_buf[0..], "{s}/cmdline", .{entry.name});
                     const allocator = self.allocator;
+
                     self.it_exe_and_args_buf = proc.readFileAlloc(self.io, proc_args, allocator, .limited(2_096_152)) catch |err| switch (err) {
                         // Ignore processes that
                         // - We don't have access to
                         // - That were closed / no longer exist
-                        error.AccessDenied, error.FileNotFound => continue :entryloop,
+                        error.AccessDenied, error.FileNotFound => {
+                            // log.debug("process: {s}, cannot load cmdline arguments", .{basename});
+                            break :argblk &[0]u8{};
+                        },
                         else => return err,
                     };
                     errdefer {
                         allocator.free(self.it_exe_and_args_buf);
                         self.it_exe_and_args_buf = &[0]u8{};
+                    }
+                    if (self.it_exe_and_args_buf.len == 0) {
+                        allocator.free(self.it_exe_and_args_buf);
+                        self.it_exe_and_args_buf = &[0]u8{};
+                        break :argblk &[0]u8{};
                     }
                     const after_exe_path_index = std.mem.indexOfScalar(u8, self.it_exe_and_args_buf, '\x00') orelse {
                         allocator.free(self.it_exe_and_args_buf);
@@ -473,6 +506,7 @@ const LinuxProcessList = struct {
                     };
                     const args = self.it_exe_and_args_buf[after_exe_path_index + 1 ..];
                     std.mem.replaceScalar(u8, args, '\x00', ' ');
+
                     break :argblk args;
                 };
                 return .{
@@ -585,7 +619,7 @@ const ole32 = struct {
     pub const COINIT_DISABLE_OLE1DDE: DWORD = 4;
     pub const COINIT_SPEED_OVER_MEMORY: DWORD = 8;
 
-    pub const RPC_E_CHANGED_MODE: HRESULT = @enumFromInt(0x80010106); // ie. 0x80010106 or -0x7FFEFEFA
+    pub const RPC_E_CHANGED_MODE: HRESULT = @fromBackingInt(@intCast(0x80010106)); // ie. 0x80010106 or -0x7FFEFEFA
 
     pub const EOAC_NONE: c_int = 0;
 
@@ -669,7 +703,7 @@ pub const wbemuuid = struct {
 };
 
 fn toWin32Error(err: c_long) std.os.windows.Win32Error {
-    return @enumFromInt(err);
+    return @fromBackingInt(err);
 }
 
 const Self = @This();
