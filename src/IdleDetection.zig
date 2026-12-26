@@ -50,7 +50,7 @@ pub fn run(id: *IdleDetection, app: *App) void {
     }
 }
 
-inline fn idleState(id: *const IdleDetection) State {
+pub inline fn idleState(id: *const IdleDetection) State {
     return id.platform.idleState();
 }
 
